@@ -1873,6 +1873,7 @@
     // Adding a model later = one line here (and, for the proxy path, its key env
     // in the Netlify function's PROVIDERS map). Every provider is OpenAI-compatible.
     const PROVIDER_LABELS = {
+      'opencode-go': 'Muse Spark (OpenCode Go)',
       openai:   'OpenAI',
       gemini:   'Google Gemini',
       deepseek: 'DeepSeek',
@@ -1881,23 +1882,31 @@
     };
     // Base URLs used only by the custom-key path (browser → provider directly).
     const PROVIDER_BASE_URLS = {
+      'opencode-go': 'https://opencode.ai/inference/go/openai/v1',
       openai:   'https://api.openai.com/v1',
       gemini:   'https://generativelanguage.googleapis.com/v1beta/openai',
       deepseek: 'https://api.deepseek.com',
       qwen:     'https://dashscope-us.aliyuncs.com/compatible-mode/v1',
       glm:      'https://api.z.ai/api/paas/v4',
     };
+    // Fallback registry: replaced by the live list from GET /api/models
+    // (fetchModelAvailability, fired async after textarea focus).
     const MODELS = [
+      { slug: 'muse-spark-1.3-contributor', label: 'Muse Spark 1.3',  provider: 'opencode-go', api: 'responses' },
+      { slug: 'glm-5.3-flash',             label: 'GLM 5.3 Flash',   provider: 'opencode-go' },
       { slug: 'gpt-4o-mini',       label: 'GPT-4o Mini',       provider: 'openai'   },
       { slug: 'gemini-2.5-flash',  label: 'Gemini 2.5 Flash',  provider: 'gemini'   },
       { slug: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash', provider: 'deepseek' },
       { slug: 'qwen-flash',        label: 'Qwen Flash',        provider: 'qwen'     },
       { slug: 'glm-4.6',           label: 'GLM 4.6',           provider: 'glm'      },
     ];
-    const DEFAULT_MODEL = 'gpt-4o-mini';
+    const DEFAULT_MODEL = 'muse-spark-1.3-contributor';
     const MAX_OUTPUT_TOKENS = 4096;
     function isKnownModel(slug) { return MODELS.some(m => m.slug === slug); }
     function getModel(slug) { return MODELS.find(m => m.slug === slug); }
+    // Wire API is per-model (default chat completions; Spark uses 'responses').
+    // A provider's models need not share one — see worker/chat.js.
+    function modelApi(slug) { const m = getModel(slug); return (m && m.api) || 'chat'; }
     const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
     
     // Conversation management
@@ -2135,11 +2144,26 @@
       }
     }
 
+    // Live model list: rebuild the dropdown from GET /api/models (fired async
+    // after textarea focus, never blocking first paint), then disable proxy
+    // models whose server-side key isn't configured. Custom-key path unaffected.
     async function fetchModelAvailability() {
       try {
         const res = await fetch('/api/models', { method: 'GET' });
         if (!res.ok) return;
         const data = await res.json();
+        if (data && Array.isArray(data.models) && data.models.length) {
+          const prev = apiConfig.model;
+          MODELS.length = 0;
+          data.models.forEach(m => {
+            if (m && m.slug && m.provider) MODELS.push({ slug: m.slug, label: m.label || m.slug, provider: m.provider, ...(m.api ? { api: m.api } : {}) });
+          });
+          populateAllModelSelects();
+          if (isKnownModel(prev)) apiConfig.model = prev;
+          else if (data.defaultModel && isKnownModel(data.defaultModel)) apiConfig.model = data.defaultModel;
+          else if (!isKnownModel(apiConfig.model) && MODELS.length) apiConfig.model = MODELS[0].slug;
+          updateApiUI();
+        }
         if (data && data.providers) applyModelAvailability(data.providers);
       } catch (e) {
         // Leave all models enabled; a bad key just surfaces as a friendly error.
@@ -2645,7 +2669,9 @@
     function parseOpenAIStreamEvent(data) {
       const parsed = JSON.parse(data);
       return {
-        delta: parsed?.choices?.[0]?.delta?.content || '',
+        // Responses-API delta events carry a top-level `delta` string.
+        delta: parsed?.choices?.[0]?.delta?.content
+          || (typeof parsed?.delta === 'string' ? parsed.delta : '') || '',
         error: parsed?.error?.message || parsed?.error || null,
       };
     }
@@ -2703,20 +2729,27 @@
       }
 
       const systemPrompt = apiConfig.systemPrompt || 'You are a helpful chat assistant.';
-      const payload = {
-        model: apiConfig.model,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        temperature: 0.7,
-        stream: true,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          ...history,
-          { role: 'user', content: userMessage }
-        ]
-      };
+      const systemFirst = [{ role: 'system', content: systemPrompt }, ...history];
+      const isResponses = modelApi(apiConfig.model) === 'responses';
+      const url = isResponses ? baseURL + '/responses' : baseURL + '/chat/completions';
+      const payload = isResponses
+        ? {
+            model: apiConfig.model,
+            input: [...systemFirst, { role: 'user', content: userMessage }],
+            max_output_tokens: MAX_OUTPUT_TOKENS,
+            temperature: 0.7,
+            stream: true,
+          }
+        : {
+            model: apiConfig.model,
+            max_tokens: MAX_OUTPUT_TOKENS,
+            temperature: 0.7,
+            stream: true,
+            messages: [...systemFirst, { role: 'user', content: userMessage }]
+          };
 
       try {
-        const response = await fetch(baseURL + '/chat/completions', {
+        const response = await fetch(url, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

@@ -104,13 +104,24 @@ Anthropic/Claude is **not** used.
 | `deepseek` | `https://api.deepseek.com` | `MY_DEEPSEEK_API` |
 | `qwen` | `https://dashscope-us.aliyuncs.com/compatible-mode/v1` | `MY_QWEN_API` |
 | `glm` | `https://api.z.ai/api/paas/v4` | `MY_GLM_API` |
+| `opencode-go` | `https://opencode.ai/inference/go/openai/v1` (**Responses API**, not chat/completions) | `MY_OPENCODE_GO_API` |
 
 `MODELS` registry — defined **twice** and kept in sync:
 - Frontend: array `MODELS` in `public/index.html` (`{ slug, label, provider }`) drives the dropdowns.
-- Backend: `MODELS` map in `worker/chat.js` (`slug → { provider, vision }`) drives proxy routing.
+- Backend: `MODELS` map in `worker/chat.js` (`slug → { provider, vision, label }`) drives proxy routing.
+- `GET /api/models` serves the backend list as the live source of truth; the
+  frontend rebuilds its dropdown from it async after textarea focus (the inline
+  list is only the first-paint fallback).
 
-Default lineup (all "Flash-tier"): `gpt-4o-mini`, `gemini-2.5-flash`,
-`deepseek-v4-flash`, `qwen-flash`, `glm-4.6`. Default model is `gpt-4o-mini`.
+Default lineup: `muse-spark-1.3-contributor` (default, via OpenCode Go $10/mo) plus
+`glm-5.3-flash` (also Go, chat-completions wire), `gpt-4o-mini`, `gemini-2.5-flash`,
+`deepseek-v4-flash`, `qwen-flash`, `glm-4.6`. Default model is `muse-spark-1.3-contributor`.
+
+Wire API is **per-model**, not per-provider: a model entry's `api` field wins, else the
+provider default, else chat completions. Muse Spark is currently the only `responses`
+model; everything else speaks `/chat/completions`. The Worker translates Responses
+`response.output_text.delta` SSE into chat-completion SSE so the client parser stays
+provider-agnostic.
 
 > ⚠️ Verify slugs against each provider's live model list before shipping — provider
 > model names drift. Adding/updating a model = one line in each registry (see
@@ -129,6 +140,7 @@ Default lineup (all "Flash-tier"): `gpt-4o-mini`, `gemini-2.5-flash`,
 | `MY_DEEPSEEK_API` | DeepSeek API key |
 | `MY_QWEN_API` | Qwen / Alibaba DashScope API key |
 | `MY_GLM_API` | GLM / Z.ai API key |
+| `MY_OPENCODE_GO_API` | OpenCode Go API key (Console → subscribe Go $10/mo → API key; serves Muse Spark) |
 | `SESSION_SECRET` | HMAC pepper for password hashing / sessions (Phase 2+) |
 
 A model whose key secret is **unset** is disabled in the dropdown rather than erroring
@@ -187,10 +199,14 @@ and its own `migrations_table` without touching chat's rows.
 
 ### `worker/chat.js` — AI proxy
 
-**`GET /api/models`** — which providers have a server-side key configured:
+**`GET /api/models`** — live model list + which providers have a server-side key configured:
 
 ```json
-{ "providers": { "openai": true, "gemini": false, "deepseek": true, "qwen": true, "glm": true } }
+{
+  "providers": { "openai": true, "gemini": false, "opencode-go": true },
+  "models": [{ "slug": "muse-spark-1.3-contributor", "label": "Muse Spark 1.3", "provider": "opencode-go" }],
+  "defaultModel": "muse-spark-1.3-contributor"
+}
 ```
 
 **`POST /api/chat`** — chat request:
@@ -199,16 +215,18 @@ and its own `migrations_table` without touching chat's rows.
 {
   "message": "string (required)",
   "history": [{ "role": "user|assistant", "content": "string" }],
-  "model": "gpt-4o-mini | gemini-2.5-flash | deepseek-v4-flash | qwen-flash | glm-4.6",
+  "model": "gpt-4o-mini | gemini-2.5-flash | deepseek-v4-flash | qwen-flash | glm-4.6 | muse-spark-1.3-contributor",
   "provider": "openai | gemini | deepseek | qwen | glm  (only used with customApiKey)",
   "customApiKey": "optional — user key; call goes direct from the browser instead",
   "systemPrompt": "optional override for system instructions"
 }
 ```
 
-**Streaming response (SSE)** — `Content-Type: text/event-stream`. The Worker passes the
-**raw upstream OpenAI-format SSE through unchanged** (`data: {chat.completion.chunk}` …
-`data: [DONE]`). The frontend's single `parseOpenAIStreamEvent` reads
+**Streaming response (SSE)** — `Content-Type: text/event-stream`. For chat-completions
+providers the Worker passes the raw upstream OpenAI-format SSE through unchanged;
+for Responses-API providers (Muse Spark) it translates `response.output_text.delta`
+events into the same OpenAI chat-chunk shape first, so the frontend's single
+`parseOpenAIStreamEvent` handles both (`data: {chat.completion.chunk}` … `data: [DONE]`). The frontend's single `parseOpenAIStreamEvent` reads
 `choices[0].delta.content`. Pre-stream failures (bad key/model/validation) return a JSON
 error body with a 4xx/5xx status.
 
@@ -224,8 +242,12 @@ provider directly, never the Worker); proxy requests resolve `provider` from `MO
 `fetch` via `AbortController`.
 
 **Guards & CORS:** generous input guard (message + history) over ~50K chars is rejected;
-no per-request rate limiter — **spend caps live in each provider's dashboard**. CORS is
-wide open (`*`) intentionally (public proxy called by the site's own origin, incl. TWA).
+no per-request rate limiter — **spend caps live in each provider's dashboard**. CORS is an
+origin allowlist (`ALLOWED_ORIGINS` in `worker/index.js`: chat.uft1.com, the workers.dev
+staging host, localhost dev) — the entrypoint reflects an allowlisted `Origin` via
+`withCors()` and otherwise omits ACAO so browsers block cross-origin reads. Non-browser
+callers (curl, servers) send no `Origin` and are unaffected. Browser apps on a new origin
+must be added to the set.
 
 ---
 
@@ -322,7 +344,7 @@ The PWA is packaged as an Android **TWA** (AAB) using PWA Builder or Bubblewrap.
 
 ## Areas to improve
 
-- Token usage tracking / cost visibility.
+- Token usage tracking / cost visibility (per-request char counts logged server-side;
+  promote to real token counts from stream `usage` payloads if needed).
 - Self-host the Font Awesome icons actually used to drop the CDN dependency entirely.
-- Replace wide-open CORS with an allowlist once the domain set stabilizes.
 - Expand the test harness (vitest + @cloudflare/vitest-pool-workers) beyond auth/DB units.

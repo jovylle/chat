@@ -7,6 +7,23 @@ follows [Keep a Changelog](https://keepachangelog.com/) and
 ## [Unreleased]
 
 ### Added
+- **Muse Spark 1.3 (default model) via OpenCode Go.** New `opencode-go` provider
+  (`MY_OPENCODE_GO_API`, `https://opencode.ai/inference/go/openai/v1`) serving
+  `muse-spark-1.3-contributor` as the default model. Spark speaks the OpenAI
+  **Responses API**, so the Worker translates its `response.output_text.delta` SSE
+  into chat-completion SSE (`translateResponsesStream`) — the frontend parser is
+  unchanged. `GET /api/models` now returns the live `{models, defaultModel}` list
+  and the frontend rebuilds its dropdown from it (async, after textarea focus).
+- **Reusable chat API.** `README.md` documents the `/api/models` + `/api/chat` contract
+  (request shape, SSE event format, `conversationId` affinity) so other apps can call
+  the same backend; verified live including default-model fallback.
+- **CORS allowlist.** `GET/POST /api/*` reflects ACAO only for allowlisted origins
+  (`ALLOWED_ORIGINS` in `worker/index.js`); browsers on other origins are blocked,
+  server-side callers unaffected. Covered by `worker/cors.test.js`.
+- **Second Go model.** `glm-5.3-flash` (chat-completions wire on the same Go key) in both
+  registries; wire API is now per-model (`api` field, model wins over provider default).
+- **Usage logging.** Every chat turn logs `{model, provider, inChars, outChars}` server-side
+  via `waitUntil` (≈ tokens ÷ 4) for cost visibility.
 - **Migrated to Cloudflare.** One **Cloudflare Worker** now serves both the static PWA
   (Workers Static Assets) and the `/api/*` backend; Netlify is retired. Dev is
   `wrangler dev`; deploy is `wrangler deploy`. New `wrangler.jsonc`, `worker/index.js`

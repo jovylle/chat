@@ -20,7 +20,9 @@ Streaming responses across OpenAI-compatible providers — pick from the model s
 
 | Model | Provider |
 |---|---|
-| GPT-4o Mini (default) | OpenAI |
+| Muse Spark 1.3 (default) | Meta via OpenCode Go |
+| GLM 5.3 Flash | Z.ai via OpenCode Go |
+| GPT-4o Mini | OpenAI |
 | Gemini 2.5 Flash | Google |
 | DeepSeek V4 Flash | DeepSeek |
 | Qwen Flash | Alibaba (DashScope) |
@@ -67,6 +69,7 @@ your own key for any provider to call it directly from the browser.
    | `MY_DEEPSEEK_API` | DeepSeek |
    | `MY_QWEN_API` | Qwen / DashScope |
    | `MY_GLM_API` | GLM / Z.ai |
+| `MY_OPENCODE_GO_API` | OpenCode Go (serves Muse Spark) |
    | `SESSION_SECRET` | HMAC pepper for accounts/sessions |
 
 3. **Run locally (Wrangler)**
@@ -86,6 +89,25 @@ Open the gear icon → **Use Your Own API Key**, pick a provider, and paste your
 browser then calls that provider directly (OpenAI-compatible `/chat/completions`), and
 the key stays in `localStorage` — our Worker proxy never sees it. Clear all data in
 settings to rotate it.
+
+## Reuse the API
+
+Other apps can call the same backend the frontend uses — no auth, but browser callers
+must come from an allowlisted origin (`ALLOWED_ORIGINS` in `worker/index.js`;
+server-side callers are unaffected):
+
+```bash
+curl https://chat.uft1.com/api/models   # live { providers, models, defaultModel }
+curl -N -X POST https://chat.uft1.com/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Say hi","model":"muse-spark-1.3-contributor"}'
+```
+
+`POST /api/chat` takes `{ message, history?, model?, systemPrompt?, conversationId? }`
+and streams OpenAI-format SSE (`data: {"choices":[{"delta":{"content":"…"}}]}` …
+`data: [DONE]`); pre-stream failures return JSON `{ error }` with a 4xx/5xx status.
+Omit `model` for the default. Pass a stable `conversationId` for prompt-cache
+affinity — otherwise the server mints one per request.
 
 ## Cost / abuse notes
 

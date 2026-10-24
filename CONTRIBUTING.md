@@ -52,10 +52,10 @@ Every provider is OpenAI-compatible, so a model is just a registry line in two p
    { slug: 'provider-model-slug', label: 'Nice Label', provider: 'openai' },
    ```
 
-2. **Backend** — `worker/chat.js`, the `MODELS` map (slug → `{ provider, vision }`):
+2. **Backend** — `worker/chat.js`, the `MODELS` map (slug → `{ provider, vision, label }`):
 
    ```js
-   'provider-model-slug': { provider: 'openai', vision: false },
+   'provider-model-slug': { provider: 'openai', vision: false, label: 'Nice Label' },
    ```
 
 Keep the two in sync. `slug` must be the exact model id the provider expects.
@@ -77,11 +77,17 @@ All five current providers are OpenAI-compatible, so adding another is small:
    `PROVIDER_BASE_URLS` (the latter powers the browser-direct custom-key path), then add
    the provider's models to both `MODELS` registries.
 
+   Exception: a model whose wire API differs from chat completions (currently only
+   Muse Spark, `api: 'responses'`) needs that field on both its backend `MODELS` entry
+   and its frontend `MODELS` entry, so the proxy and custom-key paths post to
+   `/responses` with `{model, input}` instead of `/chat/completions`.
+
 3. Document the new secret in `.env.example` and `AGENTS.md`, and set it with
    `wrangler secret put MY_PROVIDER_API` (and in `.dev.vars` for local dev).
 
 The `fetch` passthrough and the SSE parser are provider-agnostic — no other code changes
-needed.
+needed (Responses-API providers are translated to the same SSE shape in
+`translateResponsesStream`).
 
 ## Environment / secrets
 

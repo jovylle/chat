@@ -13,6 +13,27 @@ import { handleAuth } from './auth.js';
 import { handleConversations, persistChatTurn } from './conversations.js';
 import { getSessionUser } from './db.js';
 
+// Browser origins allowed to read /api/* responses. Same-origin app, staging
+// host, and local dev. Non-browser callers (curl, servers) send no Origin and
+// are unaffected. A browser app on a new origin must be added here.
+export const ALLOWED_ORIGINS = new Set([
+  'https://chat.uft1.com',
+  'https://chat-assistant-box.jovyllebermudez.workers.dev',
+  'http://localhost:8787',
+  'http://127.0.0.1:8787',
+]);
+
+// Reflect an allowlisted Origin onto the response; otherwise leave the
+// response without ACAO so browsers block cross-origin reads. All downstream
+// handlers return through here, so no per-handler CORS code is needed.
+export function withCors(request, res) {
+  const origin = request.headers.get('Origin');
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) return res;
+  const headers = new Headers(res.headers);
+  headers.set('Access-Control-Allow-Origin', origin);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 function notFound() {
   return new Response(JSON.stringify({ error: 'Not found' }), {
     status: 404,
@@ -34,12 +55,12 @@ export default {
 
     // CORS preflight for any API route.
     if (request.method === 'OPTIONS') {
-      return new Response('', { status: 200, headers: corsHeaders });
+      return withCors(request, new Response('', { status: 200, headers: corsHeaders }));
     }
 
     // --- API routing ---------------------------------------------------------
     if (pathname === '/api/models' && request.method === 'GET') {
-      return handleModels(env);
+      return withCors(request, handleModels(env));
     }
 
     if (pathname === '/api/chat' && request.method === 'POST') {
@@ -48,17 +69,17 @@ export default {
       const persist = user
         ? (data) => persistChatTurn(env, user.id, data)
         : null;
-      return handleChat(request, env, ctx, persist);
+      return withCors(request, await handleChat(request, env, ctx, persist));
     }
 
     if (pathname.startsWith('/api/auth/')) {
-      return handleAuth(request, env, pathname);
+      return withCors(request, await handleAuth(request, env, pathname));
     }
 
     if (pathname === '/api/conversations' || pathname.startsWith('/api/conversations/') || pathname === '/api/sync/import') {
-      return handleConversations(request, env, pathname);
+      return withCors(request, await handleConversations(request, env, pathname));
     }
 
-    return notFound();
+    return withCors(request, notFound());
   },
 };
