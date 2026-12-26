@@ -2011,3 +2011,87 @@
         width: 44px;
       }
     }
+
+    /* --- LaTeX math + Mermaid diagrams (public/js/feat-math-diagrams.js) --- */
+    .ai-message .math-pending {
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      font-size: 0.92em;
+      color: var(--text-muted);
+    }
+
+    .ai-message .math-rendered {
+      color: var(--text-primary);
+    }
+
+    .ai-message .math-rendered.math-display {
+      display: block;
+      max-width: 100%;
+      margin: 10px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .ai-message .math-rendered .katex {
+      font-size: 1.12em;
+      color: var(--text-primary);
+    }
+
+    .ai-message .math-rendered.math-display .katex-display {
+      margin: 4px 0;
+    }
+
+    .ai-message .math-fallback {
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      font-size: 0.92em;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+    }
+
+    .mermaid-diagram {
+      margin: 0;
+      padding: 14px 12px;
+      min-height: 56px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border-bottom: 1px solid #2a3650;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      text-align: center;
+    }
+
+    .mermaid-diagram[hidden] {
+      display: none;
+    }
+
+    .mermaid-diagram svg {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+    }
+
+    .mermaid-loading {
+      font-size: var(--font-xs);
+      color: var(--text-muted);
+      padding: 12px 0;
+    }
+
+    .mermaid-error {
+      padding: 8px 12px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: var(--font-xs);
+      line-height: 1.4;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.12);
+      border-bottom: 1px solid #2a3650;
+    }
+
+    .mermaid-error[hidden],
+    .mermaid-toggle[hidden] {
+      display: none;
+    }
+
+    .mermaid-source-hidden {
+      display: none !important;
+    }

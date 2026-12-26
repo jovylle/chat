@@ -13,6 +13,7 @@ const ASSETS_TO_CACHE = [
   '/js/feat-code-blocks.js',
   '/js/feat-auto-titles.js',
   '/js/feat-edit-resend.js',
+  '/js/feat-math-diagrams.js',
   '/js/feat-dictation.js',
   '/styles.css',
   '/prism.css',
