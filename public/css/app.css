@@ -2093,6 +2093,9 @@
     }
 
     .mermaid-source-hidden {
+      display: none !important;
+    }
+
     /* Response version switcher (feat-versions.js, item 1.2) */
     .version-switcher {
       display: inline-flex;
