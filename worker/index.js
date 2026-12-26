@@ -10,6 +10,7 @@
 
 import { handleChat, handleModels, corsHeaders } from './chat.js';
 import { handleAuth } from './auth.js';
+import { handleAttachments } from './attachments.js';
 import { handleConversations, persistChatTurn } from './conversations.js';
 import { getSessionUser } from './db.js';
 
@@ -78,6 +79,10 @@ export default {
 
     if (pathname === '/api/conversations' || pathname.startsWith('/api/conversations/') || pathname === '/api/sync/import') {
       return withCors(request, await handleConversations(request, env, pathname));
+    }
+
+    if (pathname === '/api/attachments' || pathname.startsWith('/api/attachments/')) {
+      return withCors(request, await handleAttachments(request, env, pathname));
     }
 
     return withCors(request, notFound());
