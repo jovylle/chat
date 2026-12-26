@@ -9,7 +9,7 @@ Status is tracked by the checkboxes. A feature is done only when: code merged to
 https://chat.uft1.com. Update this file in the same commit.
 
 ## Step 0: make parallel work possible
-- [ ] 0.1 Split `public/index.html` (inline CSS+JS, ~3,500 lines) into `public/css/app.css`
+- [x] 0.1 Split `public/index.html` (inline CSS+JS, ~3,500 lines) into `public/css/app.css`
       and several classic (non-module) scripts under `public/js/`, loaded in order, no
       behavior change. Update `sw.js` precache list. Page must look and work identical.
 

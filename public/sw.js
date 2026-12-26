@@ -1,7 +1,13 @@
-const CACHE_NAME = 'chat-assistant-box-shell-v6';
+const CACHE_NAME = 'chat-assistant-box-shell-v7';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
+  '/css/app.css',
+  '/js/models-and-state.js',
+  '/js/storage-and-sync.js',
+  '/js/chat-stream.js',
+  '/js/render-and-markdown.js',
+  '/js/ui-events.js',
   '/styles.css',
   '/prism.css',
   '/prism.js',
