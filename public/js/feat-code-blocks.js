@@ -153,6 +153,10 @@
 
         pre.parentNode.insertBefore(block, pre);
         block.append(header, pre);
+        // feat-artifacts.js adds an Open button for html/svg/markdown blocks.
+        if (globalThis.FeatArtifacts && typeof globalThis.FeatArtifacts.attach === 'function') {
+          globalThis.FeatArtifacts.attach(block, pre, rawLang);
+        }
       }
 
       function enhance(container) {

@@ -4006,3 +4006,272 @@
         flex-direction: column;
       }
     }
+
+    /* --- Artifacts / Canvas side panel (item 3.1, feat-artifacts.js) ----- */
+    .code-block-artifact-open {
+      border-color: #3b82f6;
+      color: #bfdbfe;
+    }
+
+    .code-block-artifact-open:hover {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+    }
+
+    .artifact-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(560px, 48vw);
+      z-index: 900;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border-left: 1px solid var(--border-color);
+      box-shadow: var(--shadow-heavy);
+    }
+
+    .artifact-panel[hidden] {
+      display: none;
+    }
+
+    body.artifact-open .chat-container {
+      padding-right: min(560px, 48vw);
+    }
+
+    body.artifact-open .input-container {
+      right: min(560px, 48vw);
+    }
+
+    .artifact-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--bg-primary);
+      border-bottom: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+
+    .artifact-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 8px;
+      background: var(--bg-tertiary);
+    }
+
+    .artifact-tab {
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: var(--font-sm);
+      font-weight: 500;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+
+    .artifact-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .artifact-tab[aria-selected="true"] {
+      background: var(--accent-color);
+      color: var(--bg-primary);
+    }
+
+    .artifact-tab:focus-visible,
+    .artifact-btn:focus-visible,
+    .artifact-version:focus-visible {
+      outline: 2px solid #60a5fa;
+      outline-offset: 1px;
+    }
+
+    .artifact-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .artifact-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 30px;
+      padding: 5px 10px;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: var(--font-xs);
+      font-weight: 500;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .artifact-btn:hover:not(:disabled) {
+      background: var(--accent-color);
+      border-color: var(--accent-color);
+      color: var(--bg-primary);
+    }
+
+    .artifact-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .artifact-btn.copied {
+      color: var(--success-color);
+      border-color: var(--success-color);
+    }
+
+    .artifact-version {
+      min-height: 30px;
+      max-width: 130px;
+      padding: 4px 8px;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: var(--font-xs);
+      cursor: pointer;
+    }
+
+    .artifact-version[hidden] {
+      display: none;
+    }
+
+    .artifact-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .artifact-view {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .artifact-view[hidden] {
+      display: none;
+    }
+
+    .artifact-frame {
+      flex: 1;
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      border: 0;
+      background: #ffffff;
+    }
+
+    .artifact-frame[hidden] {
+      display: none;
+    }
+
+    .artifact-notice {
+      margin: 16px;
+      padding: 12px 14px;
+      border: 1px dashed var(--border-color);
+      border-radius: 8px;
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+      font-size: var(--font-sm);
+    }
+
+    .artifact-notice[hidden] {
+      display: none;
+    }
+
+    .artifact-code {
+      flex: 1;
+      min-height: 0;
+      margin: 0;
+      padding: 16px;
+      overflow: auto;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      font-size: var(--font-sm);
+      line-height: 1.6;
+      white-space: pre;
+      tab-size: 2;
+    }
+
+    pre.artifact-code > code,
+    pre.artifact-code > code[class*="language-"] {
+      display: inline;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-shadow: none;
+      white-space: pre;
+    }
+
+    .artifact-code code .token.comment { color: #94a3b8; }
+    .artifact-code code .token.keyword { color: #60a5fa; font-weight: 600; }
+    .artifact-code code .token.string { color: #fbbf24; }
+    .artifact-code code .token.function { color: #a5b4fc; }
+    .artifact-code code .token.number { color: #34d399; }
+    .artifact-code code .token.tag,
+    .artifact-code code .token.attr-name { color: #7dd3fc; }
+    .artifact-code code .token.attr-value { color: #fbbf24; }
+    .artifact-code code .token.punctuation { color: #e2e8f0; }
+
+    @media (max-width: 768px) {
+      .artifact-panel {
+        left: 0;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        width: 100%;
+        max-width: none;
+        z-index: 1100;
+        border-left: none;
+      }
+
+      body.artifact-open .chat-container {
+        padding-right: 0;
+      }
+
+      body.artifact-open .input-container {
+        right: 0;
+      }
+
+      .artifact-panel-header {
+        padding: 8px 10px;
+        padding-top: calc(8px + env(safe-area-inset-top, 0px));
+        gap: 6px;
+      }
+
+      .artifact-tab,
+      .artifact-btn,
+      .artifact-version {
+        min-height: 34px;
+      }
+
+      .artifact-btn {
+        padding: 6px 10px;
+      }
+    }
