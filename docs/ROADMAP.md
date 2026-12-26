@@ -19,7 +19,7 @@ https://chat.uft1.com. Update this file in the same commit.
 - [ ] 1.3 Thumbs up/down feedback on replies (stored locally; sent to server if logged in)
 - [x] 1.4 Code blocks: copy button, language label, download
 - [x] 1.5 Conversation search (title + message text)
-- [ ] 1.6 Folders for conversations
+- [x] 1.6 Folders for conversations
 - [x] 1.7 Keyboard shortcuts (new chat, focus input, search, stop) plus a help sheet
 - [x] 1.8 LaTeX and Mermaid rendering (lazy-loaded)
 - [x] 1.9 Voice dictation into the input (Web Speech API, hidden if unsupported)

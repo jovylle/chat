@@ -46,6 +46,8 @@
         version: '2.0',
         exportDate: new Date().toISOString(),
         conversations: conversations,
+        // Folders are local-only (folderId on conversations, folders list here).
+        folders: window.FeatFolders ? window.FeatFolders.getFolders() : undefined,
         apiConfig: { ...apiConfig },
         theme: localStorage.getItem(THEME_KEY)
       };
@@ -85,6 +87,9 @@
             merged[id] = conversations[id];
           });
           
+          // Backups from before folders have no data.folders; mergeFolders keeps
+          // existing local folders and updates names on matching ids.
+          if (window.FeatFolders) window.FeatFolders.importFolders(data.folders);
           conversations = merged;
           saveAllConversations();
           
@@ -560,6 +565,7 @@
             const c = full.data.conversation;
             const messages = c.messages || [];
             if (window.FeatVersions) window.FeatVersions.mergeSyncedMessages(conversations[c.id], messages);
+            const local = conversations[c.id];
             conversations[c.id] = {
               id: c.id,
               title: c.title || 'New Chat',
@@ -568,6 +574,9 @@
               updated: c.updated,
               tokenCount: c.tokenCount || 0,
               pinned: !!c.pinned,
+              // folderId is local-only: the server has no folder column and
+              // ignores unknown fields, so keep the local cache's assignment.
+              ...(local && local.folderId ? { folderId: local.folderId } : {}),
             };
           }
         }
