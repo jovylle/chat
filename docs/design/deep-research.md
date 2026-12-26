@@ -16,7 +16,7 @@ block. No new dependencies, no build step.
    results each). Results are deduped by URL and capped at 12 sources.
 3. **Read** — the top 6 source pages are fetched in parallel (guarded, below),
    readable text extracted (scripts/styles/nav/chrome stripped, headings and
-   paragraphs kept, whitespace collapsed, 6000 chars/page, 40000 chars total
+   paragraphs kept, whitespace collapsed, 2800 chars/page, 15000 chars total (llm-gateway bot maxInputChars is 20000)
    injected into the model).
 4. **Synthesize** — `smart` alias streams a Markdown report (Summary, Key
    findings with `[n]` citations, Caveats and conflicts, Sources) from only
@@ -47,7 +47,7 @@ is sent, so reload and multi-device sync behave like a normal reply.
   abort/Stop). Each page read has a 5 s timeout.
 - **Input caps**: question 2000 chars, history last 4 messages at 2000 chars
   each, 5 queries, 5 results/query, 12 sources, 6 pages, 400 KB/page,
-  6000 chars/page, 40000 chars total extracts. Two gateway calls per run
+  2800 chars/page, 15000 chars total (llm-gateway bot maxInputChars is 20000) extracts. Two gateway calls per run
   (`fast` tiny + `smart` ≤ 4096 output tokens).
 - **Privacy**: questions, history, page text and URLs are never logged; error
   logs carry only status codes or generic error names.
