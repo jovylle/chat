@@ -573,6 +573,7 @@
             if (window.FeatVersions) window.FeatVersions.mergeSyncedMessages(conversations[c.id], messages);
             if (window.FeatAttachments) window.FeatAttachments.mergeSyncedMessages(conversations[c.id], messages);
             if (window.FeatWebSearch) window.FeatWebSearch.mergeSyncedMessages(conversations[c.id], messages);
+            if (window.FeatImageGen) window.FeatImageGen.mergeSyncedMessages(conversations[c.id], messages);
             const local = conversations[c.id];
             conversations[c.id] = {
               id: c.id,
