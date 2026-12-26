@@ -30,9 +30,10 @@
       currentAbortController = new AbortController();
       const rawHistory = historyOverride || getActiveConversationHistory();
       const history = window.FeatVersions ? window.FeatVersions.historyPayload(rawHistory) : rawHistory;
+      const requestMessage = window.FeatAttachments ? window.FeatAttachments.requestMessage(userMessage) : userMessage;
 
       const requestBody = {
-        message: userMessage,
+        message: requestMessage,
         history: history,
         model: apiConfig.model,
         systemPrompt: apiConfig.systemPrompt,

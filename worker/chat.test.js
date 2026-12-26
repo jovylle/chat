@@ -53,8 +53,8 @@ describe('GET /api/models', () => {
     expect(data.defaultModel).toBe('fast');
     expect(DEFAULT_MODEL).toBe('fast');
     expect(data.models).toEqual([
-      { slug: 'fast', label: 'Fast' },
-      { slug: 'smart', label: 'Smart' },
+      { slug: 'fast', label: 'Fast', vision: false },
+      { slug: 'smart', label: 'Smart', vision: true },
     ]);
     expect(data.models.map((m) => m.slug)).toEqual(Object.keys(MODELS));
     expect(data.providers).toBeUndefined();

@@ -1,26 +1,32 @@
-    function sendMessageHandler() {
+    async function sendMessageHandler() {
       stopSpeech();
-      const placeholderEl = getPlaceholder();
-      if (placeholderEl) placeholderEl.style.display = 'none';
 
       const userMessage = userInput.value.trim();
-      if (!userMessage) return;
       if (userMessage.length > MAX_CHARS) {
         showToast('Message is too long. Max ' + MAX_CHARS + ' characters.', 'error');
         return;
       }
+      const attachmentTurn = window.FeatAttachments
+        ? await window.FeatAttachments.beforeSend(userMessage)
+        : null;
+      if (attachmentTurn && attachmentTurn.blocked) return;
+      const outgoing = attachmentTurn ? attachmentTurn.content : userMessage;
+      if (!outgoing) return;
+      const placeholderEl = getPlaceholder();
+      if (placeholderEl) placeholderEl.style.display = 'none';
 
       // "remember that ..." / "remember: ..." saves a memory before sending.
       if (window.FeatMemory) window.FeatMemory.onSend(userMessage);
 
-      addUserMessage(userMessage, false); // Don't save yet - will save in doFetch after success
+      addUserMessage(attachmentTurn ? attachmentTurn.displayText : userMessage, false); // Don't save yet - will save in doFetch after success
+      if (attachmentTurn) window.FeatAttachments.attachToBubble(chatBox.lastElementChild, attachmentTurn);
       const loadingMessageId = addLoadingMessage();
       userInput.value = '';
       updateCharCounter();
       resizeInput();
       setDraftForActiveConversation('');
       setSendLoading(true);
-      doFetch(userMessage, loadingMessageId);
+      doFetch(outgoing, loadingMessageId);
     }
 
     function addUserMessage(message, save = true) {

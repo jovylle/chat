@@ -12,8 +12,8 @@
     // Aliases are resolved by llm-gateway. Fallback list: replaced by the live
     // list from GET /api/models (fired async after textarea focus).
     const MODELS = [
-      { slug: 'fast',  label: 'Fast' },
-      { slug: 'smart', label: 'Smart' },
+      { slug: 'fast',  label: 'Fast',  vision: false },
+      { slug: 'smart', label: 'Smart', vision: true },
     ];
     const DEFAULT_MODEL = 'fast';
     function isKnownModel(slug) { return MODELS.some(m => m.slug === slug); }
@@ -211,7 +211,11 @@
           MODELS.length = 0;
           data.models.forEach(m => {
             if (m && (m.slug === 'fast' || m.slug === 'smart')) {
-              MODELS.push({ slug: m.slug, label: m.label || m.slug });
+              MODELS.push({
+                slug: m.slug,
+                label: m.label || m.slug,
+                vision: typeof m.vision === 'boolean' ? m.vision : m.slug === 'smart',
+              });
             }
           });
           if (!MODELS.length) return;

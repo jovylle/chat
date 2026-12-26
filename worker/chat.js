@@ -11,9 +11,10 @@ import { buildMemorySystemMessage } from './memory.js';
 import { buildProjectChatMessages } from './projects.js';
 
 // Model aliases accepted by the gateway. Never provider model names.
+// `vision` marks aliases whose chain can accept image_url content parts.
 export const MODELS = {
-  fast:  { label: 'Fast' },
-  smart: { label: 'Smart' },
+  fast:  { label: 'Fast', vision: false },
+  smart: { label: 'Smart', vision: true },
 };
 
 export const DEFAULT_MODEL = 'fast';
@@ -24,6 +25,69 @@ const DEFAULT_SYSTEM_PROMPT = 'You are a helpful chat assistant.';
 // Generous input guard — blocks obviously abusive payloads, not normal use.
 // The gateway also enforces input caps, max_tokens and a daily token cap.
 const MAX_INPUT_CHARS = 50000;
+// Inline image parts (data URLs) are only accepted from vision-capable aliases.
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_CONTENT_PARTS = 6;
+export const MAX_PAYLOAD_CHARS = 16 * 1024 * 1024;
+const IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/;
+
+export function base64Bytes(b64) {
+  const pad = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor((b64.length * 3) / 4) - pad);
+}
+
+// Validates OpenAI-style content parts. Returns an error string or null.
+// Text parts carry text; image parts must be inline raster image data URLs
+// (no remote URLs / HTML / SVG) within the size cap.
+export function validateContentParts(parts) {
+  if (!Array.isArray(parts) || parts.length === 0) return 'Message must be a non-empty string or content parts array.';
+  if (parts.length > MAX_CONTENT_PARTS) return 'Too many message parts.';
+  for (const part of parts) {
+    if (!part || typeof part !== 'object') return 'Invalid content part.';
+    if (part.type === 'text') {
+      if (typeof part.text !== 'string') return 'Text part must include text.';
+      continue;
+    }
+    if (part.type === 'image_url') {
+      const url = part.image_url && typeof part.image_url === 'object' ? part.image_url.url : null;
+      if (typeof url !== 'string') return 'Image part must include image_url.url.';
+      const match = IMAGE_DATA_URL_RE.exec(url);
+      if (!match) return 'Image part must be a PNG, JPEG, WebP or GIF data URL.';
+      if (base64Bytes(match[2]) > MAX_IMAGE_BYTES) return 'Each image must be 5MB or smaller.';
+      continue;
+    }
+    return 'Unsupported content part type.';
+  }
+  return null;
+}
+
+function contentText(c) {
+  if (typeof c === 'string') return c;
+  if (Array.isArray(c)) {
+    return c.filter((p) => p && p.type === 'text' && typeof p.text === 'string').map((p) => p.text).join('\n\n');
+  }
+  return '';
+}
+
+function contentChars(c) {
+  if (typeof c === 'string') return c.length;
+  if (!Array.isArray(c)) return 0;
+  return c.reduce((n, p) => n + (p && p.type === 'text' && typeof p.text === 'string' ? p.text.length : 0), 0);
+}
+
+function contentPayloadChars(c) {
+  if (typeof c === 'string') return c.length;
+  if (!Array.isArray(c)) return 0;
+  return c.reduce((n, p) => {
+    if (p && p.type === 'text' && typeof p.text === 'string') return n + p.text.length;
+    if (p && p.type === 'image_url' && p.image_url && typeof p.image_url.url === 'string') return n + p.image_url.url.length;
+    return n;
+  }, 0);
+}
+
+function hasImagePart(c) {
+  return Array.isArray(c) && c.some((p) => p && p.type === 'image_url');
+}
 
 // CORS: no `Access-Control-Allow-Origin` here by default. The entrypoint
 // (worker/index.js) adds it back only for allowlisted origins via withCors().
@@ -66,6 +130,7 @@ export function handleModels() {
   const models = Object.entries(MODELS).map(([slug, m]) => ({
     slug,
     label: m.label || slug,
+    vision: !!m.vision,
   }));
   return jsonResponse(200, {
     models,
@@ -73,7 +138,7 @@ export function handleModels() {
   });
 }
 
-function recordUsage(ctx, persist, { selectedModel, provider, inChars, assistantText, message, conversationId, editIndex, appendIndex }) {
+function recordUsage(ctx, persist, { selectedModel, provider, inChars, assistantText, userMessage, conversationId, editIndex, appendIndex }) {
   if (!ctx) return;
   ctx.waitUntil(
     Promise.resolve()
@@ -84,7 +149,7 @@ function recordUsage(ctx, persist, { selectedModel, provider, inChars, assistant
         }));
         if (persist) {
           return persist({
-            userMessage: message.trim(),
+            userMessage: userMessage.trim(),
             model: selectedModel,
             provider: provider || null,
             assistantText,
@@ -120,28 +185,48 @@ export async function handleChat(req, env, ctx, persist, user = null) {
   // Continued reply: the saved assistant message at this index gets the new text appended.
   const appendIndex = Number.isInteger(body.appendIndex) && body.appendIndex >= 0 ? body.appendIndex : null;
 
-  if (!message || typeof message !== 'string' || message.trim().length === 0) {
+  // Message: a non-empty string, or OpenAI-style content parts (text/image_url).
+  if (typeof message === 'string') {
+    if (message.trim().length === 0) {
+      return jsonResponse(400, { error: 'Message is required and must be a non-empty string' });
+    }
+  } else if (Array.isArray(message)) {
+    const partError = validateContentParts(message);
+    if (partError) return jsonResponse(400, { error: partError });
+    const hasContent = message.some((p) => (p.type === 'text' && p.text.trim()) || p.type === 'image_url');
+    if (!hasContent) return jsonResponse(400, { error: 'Message is required and must contain text or an image.' });
+  } else {
     return jsonResponse(400, { error: 'Message is required and must be a non-empty string' });
   }
   if (!Array.isArray(history)) {
     return jsonResponse(400, { error: 'History must be an array' });
   }
+  for (const m of history) {
+    if (m && Array.isArray(m.content)) {
+      const partError = validateContentParts(m.content);
+      if (partError) return jsonResponse(400, { error: 'Invalid history content: ' + partError });
+    }
+  }
 
-  // Generous input guard (message + history). Content may be a string or an
-  // array of OpenAI content parts (vision); only count text length.
-  const contentLen = (c) => {
-    if (typeof c === 'string') return c.length;
-    if (Array.isArray(c)) return c.reduce((n, p) => n + (typeof p?.text === 'string' ? p.text.length : 0), 0);
-    return 0;
-  };
-  const totalChars = message.length + history.reduce((n, m) => n + (m ? contentLen(m.content) : 0), 0);
+  // Generous input guard (message + history text; inline image data is capped
+  // separately by MAX_PAYLOAD_CHARS). Content may be a string or content parts.
+  const totalChars = contentChars(message) + history.reduce((n, m) => n + (m ? contentChars(m.content) : 0), 0);
   if (totalChars > MAX_INPUT_CHARS) {
     return jsonResponse(413, { error: 'Message is too long. Please shorten it or start a new conversation.' });
+  }
+  const totalPayload = contentPayloadChars(message) +
+    history.reduce((n, m) => n + (m ? contentPayloadChars(m.content) : 0), 0);
+  if (totalPayload > MAX_PAYLOAD_CHARS) {
+    return jsonResponse(413, { error: 'Message payload is too large. Attach smaller images or fewer files.' });
   }
 
   const selectedModel = model == null || model === '' ? DEFAULT_MODEL : model;
   if (typeof selectedModel !== 'string' || !Object.prototype.hasOwnProperty.call(MODELS, selectedModel)) {
     return jsonResponse(400, { error: 'Unsupported model. Choose "fast" or "smart".' });
+  }
+  const containsImages = hasImagePart(message) || history.some((m) => m && hasImagePart(m.content));
+  if (containsImages && !MODELS[selectedModel].vision) {
+    return jsonResponse(400, { error: 'The selected model does not support images. Switch to a vision model.' });
   }
 
   const gatewayUrl = typeof env?.GATEWAY_URL === 'string' ? env.GATEWAY_URL.trim().replace(/\/+$/, '') : '';
@@ -154,12 +239,13 @@ export async function handleChat(req, env, ctx, persist, user = null) {
   // Project context: resolved from D1 for logged-in users (body.project.id),
   // or validated/capped from body.projectContext for guests.
   const projectMessages = await buildProjectChatMessages(env, user, body);
+  const userMessageText = contentText(message).trim();
   const messages = [
     ...(memoryMessage ? [memoryMessage] : []),
     ...projectMessages,
     { role: 'system', content: systemPrompt || DEFAULT_SYSTEM_PROMPT },
     ...history,
-    { role: 'user', content: message.trim() },
+    { role: 'user', content: typeof message === 'string' ? message.trim() : message },
   ];
   const stream = body.stream !== false;
 
@@ -232,7 +318,7 @@ export async function handleChat(req, env, ctx, persist, user = null) {
       assistantText = data?.choices?.[0]?.message?.content || '';
     } catch { /* pass the raw body through */ }
     recordUsage(ctx, persistTurn, {
-      selectedModel, provider, inChars: totalChars, assistantText, message, conversationId, editIndex, appendIndex,
+      selectedModel, provider, inChars: totalChars, assistantText, userMessage: userMessageText, conversationId, editIndex, appendIndex,
     });
     if (!stream) {
       return new Response(raw, {
@@ -277,7 +363,7 @@ export async function handleChat(req, env, ctx, persist, user = null) {
           }));
           if (persistTurn) {
             return persistTurn({
-              userMessage: message.trim(),
+              userMessage: userMessageText,
               model: selectedModel,
               provider: provider || null,
               assistantText,
