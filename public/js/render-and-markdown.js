@@ -226,7 +226,7 @@
       });
     }
 
-    async function addAIMessage(content, save = true) {
+    async function addAIMessage(content, save = true, msg = null) {
       const messageDiv = document.createElement('div');
       messageDiv.className = 'message ai-message';
       
@@ -241,6 +241,7 @@
       aiMessageContent.appendChild(createQuickReplies());
       messageDiv.appendChild(aiMessageContent);
       chatBox.appendChild(messageDiv);
+      if (window.FeatVersions) window.FeatVersions.decorate(messageDiv, msg);
 
       if (typeof Prism !== 'undefined') {
         installCodeCopyButtons(contentDiv);

@@ -24,9 +24,10 @@
       };
     }
 
-    async function doFetch(userMessage, loadingMessageId, editIndex = null) {
+    async function doFetch(userMessage, loadingMessageId, editIndex = null, historyOverride = null) {
       currentAbortController = new AbortController();
-      const history = getActiveConversationHistory();
+      const rawHistory = historyOverride || getActiveConversationHistory();
+      const history = window.FeatVersions ? window.FeatVersions.historyPayload(rawHistory) : rawHistory;
 
       const requestBody = {
         message: userMessage,
