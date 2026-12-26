@@ -31,7 +31,7 @@ https://chat.uft1.com. Update this file in the same commit.
 - [ ] 2.2 Web search tool
 - [x] 2.3 Saved memory
 - [ ] 2.4 Projects (shared instructions and files per project)
-- [ ] 2.5 Read-only share links
+- [x] 2.5 Read-only share links
 
 ## Batch 3: larger features (design first)
 - [ ] 3.1 Artifacts / Canvas side panel

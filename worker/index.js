@@ -14,6 +14,7 @@ import { handleAttachments } from './attachments.js';
 import { handleConversations, persistChatTurn } from './conversations.js';
 import { handleFeedback } from './feedback.js';
 import { handleMemories } from './memory.js';
+import { handleShares } from './share.js';
 import { getSessionUser } from './db.js';
 
 // Browser origins allowed to read /api/* responses. Same-origin app, staging
@@ -53,6 +54,12 @@ export default {
     // scoped to /api/*, the Worker isn't even invoked for those — this is a
     // belt-and-suspenders fallback.)
     if (!pathname.startsWith('/api/')) {
+      // Public share links: /s/<token> renders the static share.html shell
+      // (its script reads the token from the URL and fetches /api/shares/:id).
+      // Assets serve the shell at its clean URL `/share` (/share.html 307s there).
+      if (pathname === '/s' || pathname.startsWith('/s/')) {
+        return env.ASSETS.fetch(new Request(new URL('/share', url).toString(), request));
+      }
       return env.ASSETS.fetch(request);
     }
 
@@ -93,6 +100,10 @@ export default {
 
     if (pathname === '/api/memories' || pathname.startsWith('/api/memories/')) {
       return withCors(request, await handleMemories(request, env, pathname));
+    }
+
+    if (pathname === '/api/shares' || pathname.startsWith('/api/shares/')) {
+      return withCors(request, await handleShares(request, env, pathname));
     }
 
     return withCors(request, notFound());
