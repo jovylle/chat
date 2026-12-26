@@ -16,7 +16,7 @@ https://chat.uft1.com. Update this file in the same commit.
 ## Batch 1: frontend features
 - [x] 1.1 Edit a sent message and resend (truncates the thread after it)
 - [x] 1.2 Response versions on regenerate (‹ 1/3 ›)
-- [ ] 1.3 Thumbs up/down feedback on replies (stored locally; sent to server if logged in)
+- [x] 1.3 Thumbs up/down feedback on replies (stored locally; sent to server if logged in)
 - [x] 1.4 Code blocks: copy button, language label, download
 - [x] 1.5 Conversation search (title + message text)
 - [x] 1.6 Folders for conversations
