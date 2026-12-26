@@ -18,7 +18,7 @@ https://chat.uft1.com. Update this file in the same commit.
 - [ ] 1.2 Response versions on regenerate (‹ 1/3 ›)
 - [ ] 1.3 Thumbs up/down feedback on replies (stored locally; sent to server if logged in)
 - [ ] 1.4 Code blocks: copy button, language label, download
-- [ ] 1.5 Conversation search (title + message text)
+- [x] 1.5 Conversation search (title + message text)
 - [ ] 1.6 Folders for conversations
 - [x] 1.7 Keyboard shortcuts (new chat, focus input, search, stop) plus a help sheet
 - [ ] 1.8 LaTeX and Mermaid rendering (lazy-loaded)

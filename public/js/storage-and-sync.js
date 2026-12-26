@@ -126,10 +126,6 @@
       });
     }
 
-    if (conversationSearch) {
-      conversationSearch.addEventListener('input', renderConversationList);
-    }
-    
     if (importFileInput) {
       importFileInput.addEventListener('change', (e) => {
         const file = e.target.files[0];
@@ -350,6 +346,7 @@
     }
 
     function renderConversationList() {
+      if (window.FeatSearch && window.FeatSearch.renderList) return window.FeatSearch.renderList();
       conversationList.innerHTML = '';
       
       // Sort by updated time (most recent first)
