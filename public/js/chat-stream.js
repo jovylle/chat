@@ -18,9 +18,11 @@
     // The Worker streams OpenAI-compatible SSE from llm-gateway unchanged.
     function parseOpenAIStreamEvent(data) {
       const parsed = JSON.parse(data);
+      const choice = parsed?.choices?.[0];
       return {
-        delta: parsed?.choices?.[0]?.delta?.content || '',
+        delta: choice?.delta?.content || '',
         error: parsed?.error?.message || parsed?.error || null,
+        finishReason: choice?.finish_reason || null,
       };
     }
 
@@ -84,6 +86,7 @@
       let fullText = '';
       let streamError = null;
       let aborted = false;
+      let finishReason = null;
       let renderTimer = null;
 
       const renderNow = () => { contentDiv.innerHTML = marked.parse(fullText); scrollToBottom(); };
@@ -111,6 +114,7 @@
               let parsed;
               try { parsed = parseEvent(data); } catch { parsed = null; }
               if (parsed && parsed.error) { streamError = parsed.error; streaming = false; break; }
+              if (parsed && parsed.finishReason) finishReason = parsed.finishReason;
               if (parsed && parsed.delta) { fullText += parsed.delta; scheduleRender(); }
             }
             if (!streaming) break;
@@ -137,7 +141,7 @@
       } else {
         renderNow();
         finalizeAiBubble(aiMessageContent, contentDiv, true, answeredBy);
-        updateActiveConversation(userMessage, fullText);
+        updateActiveConversation(userMessage, fullText, { stopped: aborted, finishReason });
         lastFailedUserMessage = null;
         if (streamError) showToast(streamError, 'error'); // partial response + late error
       }

@@ -16,6 +16,8 @@ const ASSETS_TO_CACHE = [
   '/js/feat-edit-resend.js',
   '/js/feat-math-diagrams.js',
   '/js/feat-versions.js',
+  '/js/feat-feedback.js',
+  '/js/feat-continue.js',
   '/js/feat-dictation.js',
   '/styles.css',
   '/prism.css',

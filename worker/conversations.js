@@ -108,7 +108,7 @@ async function recomputeTokens(env, conversationId) {
 // Persistence hook for POST /api/chat (logged-in users). Writes the user turn
 // and the streamed assistant reply, sets the title on the first message, bumps
 // updated_at, and recomputes token_count. Verifies conversation ownership.
-export async function persistChatTurn(env, userId, { conversationId, userMessage, assistantText, model, editIndex }) {
+export async function persistChatTurn(env, userId, { conversationId, userMessage, assistantText, model, editIndex, appendIndex }) {
   if (!conversationId) return; // guest-style request from a logged-in tab: skip.
   let convo = await env.DB.prepare(
     'SELECT id, title FROM chat_conversations WHERE id = ? AND user_id = ?'
@@ -126,6 +126,25 @@ export async function persistChatTurn(env, userId, { conversationId, userMessage
       'SELECT id, title FROM chat_conversations WHERE id = ? AND user_id = ?'
     ).bind(conversationId, userId).first();
     if (!convo) return; // id exists but owned by someone else → refuse
+  }
+
+  if (Number.isInteger(appendIndex) && appendIndex >= 0) {
+    // Continuation: append the new text to the saved assistant reply at this
+    // index (the client keeps one bubble/message, not a new user turn). The
+    // stopped turn's persist is expected to have written the row already
+    // (client abort makes the Worker return the partial text immediately).
+    if (!assistantText) return;
+    await env.DB.prepare(
+      `UPDATE chat_messages SET content = content || ?
+        WHERE conversation_id = ? AND role = 'assistant'
+          AND id = (SELECT id FROM chat_messages WHERE conversation_id = ?
+                     ORDER BY created_at, id LIMIT 1 OFFSET ?)`
+    ).bind(assistantText, conversationId, conversationId, appendIndex).run();
+    const tokens = await recomputeTokens(env, conversationId);
+    await env.DB.prepare(
+      'UPDATE chat_conversations SET token_count = ?, updated_at = ? WHERE id = ?'
+    ).bind(tokens, now(), conversationId).run();
+    return;
   }
 
   if (Number.isInteger(editIndex) && editIndex >= 0) {
