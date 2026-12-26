@@ -27,13 +27,12 @@
         <div class="user-message-inner">
           <span class="user-message-text">${escapeHtml(message)}</span>
           <span class="user-message-actions">
-            <button type="button" class="icon-btn edit-btn" aria-label="Edit message">${ICON_TEMPLATES.edit}</button>
+            <button type="button" class="icon-btn edit-btn" aria-label="Edit message" title="Edit message">${ICON_TEMPLATES.edit}</button>
           </span>
         </div>
       `;
       chatBox.appendChild(messageDiv);
-      const editBtn = messageDiv.querySelector('.edit-btn');
-      if (editBtn) editBtn.addEventListener('click', () => startEditMessage(editBtn));
+      // Edit clicks are handled by feat-edit-resend.js (delegated on #chat-box).
       if (save) {
         updateActiveConversation(message, null);
       }
@@ -152,81 +151,6 @@
         wrapper.appendChild(btn);
       });
       return wrapper;
-    }
-
-    function startEditMessage(button) {
-      const userMsgEl = button.closest('.user-message');
-      if (!userMsgEl) return;
-      const textEl = userMsgEl.querySelector('.user-message-text');
-      const actionsEl = userMsgEl.querySelector('.user-message-actions');
-      if (!textEl || !actionsEl) return;
-      if (userMsgEl.dataset.editing === 'true') return;
-
-      userMsgEl.dataset.editing = 'true';
-      const originalText = textEl.textContent || '';
-
-      const textarea = document.createElement('textarea');
-      textarea.className = 'edit-message-textarea';
-      textarea.value = originalText;
-
-      textEl.replaceWith(textarea);
-      actionsEl.innerHTML = `
-        <button type="button" class="icon-btn save-edit-btn" aria-label="Save edit"><i class="fa-solid fa-check"></i></button>
-        <button type="button" class="icon-btn cancel-edit-btn" aria-label="Cancel edit"><i class="fa-solid fa-xmark"></i></button>
-      `;
-
-      const saveBtn = actionsEl.querySelector('.save-edit-btn');
-      const cancelBtn = actionsEl.querySelector('.cancel-edit-btn');
-
-      const restoreView = (value) => {
-        const span = document.createElement('span');
-        span.className = 'user-message-text';
-        span.textContent = value;
-        textarea.replaceWith(span);
-        actionsEl.innerHTML = `<button type="button" class="icon-btn edit-btn" aria-label="Edit message">${ICON_TEMPLATES.edit}</button>`;
-        const editBtn = actionsEl.querySelector('.edit-btn');
-        if (editBtn) editBtn.addEventListener('click', () => startEditMessage(editBtn));
-        userMsgEl.dataset.editing = 'false';
-      };
-
-      const saveEdit = () => {
-        const newText = textarea.value.trim();
-        if (!newText) {
-          restoreView(originalText);
-          return;
-        }
-        applyEditedMessage(userMsgEl, newText);
-        restoreView(newText);
-      };
-
-      if (saveBtn) saveBtn.addEventListener('click', saveEdit);
-      if (cancelBtn) cancelBtn.addEventListener('click', () => restoreView(originalText));
-      textarea.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveEdit();
-        if (e.key === 'Escape') restoreView(originalText);
-      });
-      textarea.focus();
-      textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
-    }
-
-    function applyEditedMessage(userMsgEl, newText) {
-      if (!activeConversationId || !conversations[activeConversationId]) return;
-      const messages = Array.from(chatBox.querySelectorAll('.message'));
-      const idx = messages.indexOf(userMsgEl);
-      if (idx < 0) return;
-
-      const convo = conversations[activeConversationId];
-      convo.messages = convo.messages.slice(0, idx);
-      if (idx === 0) {
-        convo.title = generateTitle(newText);
-      }
-      saveAllConversations();
-
-      messages.slice(idx).forEach(el => el.remove());
-      addUserMessage(newText, false);
-      const loadingMessageId = addLoadingMessage();
-      setSendLoading(true);
-      doFetch(newText, loadingMessageId);
     }
 
     function createAiMessageFooter(timestamp, showRegenerate = true, speechText = '', answeredBy = '') {

@@ -68,7 +68,7 @@ export function handleModels() {
   });
 }
 
-function recordUsage(ctx, persist, { selectedModel, provider, inChars, assistantText, message, conversationId }) {
+function recordUsage(ctx, persist, { selectedModel, provider, inChars, assistantText, message, conversationId, editIndex }) {
   if (!ctx) return;
   ctx.waitUntil(
     Promise.resolve()
@@ -84,6 +84,7 @@ function recordUsage(ctx, persist, { selectedModel, provider, inChars, assistant
             provider: provider || null,
             assistantText,
             conversationId,
+            editIndex,
           });
         }
         return null;
@@ -106,6 +107,8 @@ export async function handleChat(req, env, ctx, persist) {
   }
 
   const { message, history = [], model, systemPrompt, conversationId } = body;
+  // Edited message: persisted thread is truncated at this index before the new turn.
+  const editIndex = Number.isInteger(body.editIndex) && body.editIndex >= 0 ? body.editIndex : null;
 
   if (!message || typeof message !== 'string' || message.trim().length === 0) {
     return jsonResponse(400, { error: 'Message is required and must be a non-empty string' });
@@ -213,7 +216,7 @@ export async function handleChat(req, env, ctx, persist) {
       assistantText = data?.choices?.[0]?.message?.content || '';
     } catch { /* pass the raw body through */ }
     recordUsage(ctx, persist, {
-      selectedModel, provider, inChars: totalChars, assistantText, message, conversationId,
+      selectedModel, provider, inChars: totalChars, assistantText, message, conversationId, editIndex,
     });
     if (!stream) {
       return new Response(raw, {
@@ -263,6 +266,7 @@ export async function handleChat(req, env, ctx, persist) {
               provider: provider || null,
               assistantText,
               conversationId,
+              editIndex,
             });
           }
           return null;

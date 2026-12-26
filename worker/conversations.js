@@ -108,7 +108,7 @@ async function recomputeTokens(env, conversationId) {
 // Persistence hook for POST /api/chat (logged-in users). Writes the user turn
 // and the streamed assistant reply, sets the title on the first message, bumps
 // updated_at, and recomputes token_count. Verifies conversation ownership.
-export async function persistChatTurn(env, userId, { conversationId, userMessage, assistantText, model }) {
+export async function persistChatTurn(env, userId, { conversationId, userMessage, assistantText, model, editIndex }) {
   if (!conversationId) return; // guest-style request from a logged-in tab: skip.
   let convo = await env.DB.prepare(
     'SELECT id, title FROM chat_conversations WHERE id = ? AND user_id = ?'
@@ -126,6 +126,19 @@ export async function persistChatTurn(env, userId, { conversationId, userMessage
       'SELECT id, title FROM chat_conversations WHERE id = ? AND user_id = ?'
     ).bind(conversationId, userId).first();
     if (!convo) return; // id exists but owned by someone else → refuse
+  }
+
+  if (Number.isInteger(editIndex) && editIndex >= 0) {
+    // Edited message: drop the edited turn and everything after it before
+    // inserting the replacement (same ordering as getConversation).
+    await env.DB.prepare(
+      `DELETE FROM chat_messages
+        WHERE conversation_id = ?
+          AND id IN (
+            SELECT id FROM chat_messages WHERE conversation_id = ?
+             ORDER BY created_at, id LIMIT -1 OFFSET ?
+          )`
+    ).bind(conversationId, conversationId, editIndex).run();
   }
 
   const existing = await env.DB.prepare(
