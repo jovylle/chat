@@ -1567,8 +1567,79 @@
         padding: 10px 16px;
         font-size: var(--font-xs);
       }
-      
+
       #user-input {
         font-size: 16px;
+      }
+    }
+
+    /* Keyboard shortcuts help sheet (feat-shortcuts.js) */
+    .settings-link-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--accent-color);
+      font: inherit;
+      font-size: inherit;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .settings-link-btn:hover,
+    .settings-link-btn:focus-visible {
+      color: var(--accent-hover);
+    }
+
+    .shortcuts-content {
+      max-width: 460px;
+    }
+
+    .shortcuts-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .shortcuts-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .shortcuts-row:last-child {
+      border-bottom: none;
+    }
+
+    .shortcuts-label {
+      font-size: var(--font-sm);
+      color: var(--text-primary);
+      line-height: 1.4;
+      min-width: 0;
+    }
+
+    .shortcuts-keys {
+      flex-shrink: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: var(--font-xs);
+      color: var(--text-primary);
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 3px 8px;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 480px) {
+      .shortcuts-row {
+        gap: 10px;
+        padding: 9px 0;
+      }
+
+      .shortcuts-keys {
+        font-size: 11px;
+        padding: 3px 6px;
       }
     }

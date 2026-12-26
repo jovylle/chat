@@ -104,12 +104,7 @@
       setDraftForActiveConversation(userInput.value);
     });
 
-    document.addEventListener('keydown', function (e) {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        clearChat();
-      }
-    });
+    // Cmd/Ctrl+K is handled by feat-shortcuts.js (focus conversation search).
 
     document.getElementById('suggested-prompts').addEventListener('click', function (e) {
       const btn = e.target.closest('.suggested-prompt');
