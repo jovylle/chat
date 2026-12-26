@@ -2713,3 +2713,200 @@
         padding: 0 10px;
       }
     }
+
+    /* Saved memory (item 2.3): Settings > Memory panel */
+    .memory-section .memory-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      font-size: var(--font-sm);
+      color: var(--text-primary);
+      margin-bottom: 14px;
+      user-select: none;
+    }
+
+    .memory-toggle {
+      position: relative;
+    }
+
+    .memory-toggle input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+
+    .memory-toggle-track {
+      position: relative;
+      width: 38px;
+      height: 22px;
+      flex: 0 0 38px;
+      border-radius: 999px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .memory-toggle-track::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .memory-toggle input:checked + .memory-toggle-track {
+      background: var(--accent-color);
+      border-color: var(--accent-color);
+    }
+
+    .memory-toggle input:checked + .memory-toggle-track::after {
+      transform: translateX(16px);
+      background: #fff;
+    }
+
+    .memory-toggle input:focus-visible + .memory-toggle-track {
+      outline: 2px solid var(--accent-color);
+      outline-offset: 2px;
+    }
+
+    .memory-add-form {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .memory-add-form .memory-input {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 12px;
+    }
+
+    .memory-add-form .memory-add-btn {
+      width: auto;
+      flex: 0 0 auto;
+      padding: 10px 18px;
+    }
+
+    .memory-hint {
+      margin: 8px 0 10px;
+    }
+
+    .memory-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .memory-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-size: var(--font-sm);
+    }
+
+    .memory-item-text {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .memory-item.editing {
+      flex-wrap: wrap;
+    }
+
+    .memory-edit-input {
+      flex: 1 1 160px;
+      min-width: 0;
+      padding: 8px 10px;
+    }
+
+    .memory-btn {
+      flex: 0 0 auto;
+      border: 1px solid var(--border-color);
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: var(--font-xs);
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .memory-btn:hover,
+    .memory-btn:focus-visible {
+      border-color: var(--accent-color);
+      color: var(--text-primary);
+      outline: none;
+    }
+
+    .memory-save-btn {
+      background: var(--accent-color);
+      border-color: var(--accent-color);
+      color: #fff;
+    }
+
+    .memory-save-btn:hover,
+    .memory-save-btn:focus-visible {
+      background: var(--accent-color);
+      color: #fff;
+      filter: brightness(1.1);
+    }
+
+    .memory-delete-btn:hover,
+    .memory-delete-btn:focus-visible {
+      border-color: var(--error-color);
+      color: var(--error-color);
+    }
+
+    .memory-empty {
+      padding: 10px 12px;
+      border: 1px dashed var(--border-color);
+      border-radius: 8px;
+      color: var(--text-muted);
+      font-size: var(--font-xs);
+    }
+
+    .memory-footer .settings-button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    @media (max-width: 480px) {
+      .memory-add-form {
+        flex-wrap: wrap;
+      }
+
+      .memory-add-form .memory-add-btn {
+        width: 100%;
+      }
+
+      .memory-item {
+        flex-wrap: wrap;
+      }
+
+      .memory-item-text {
+        flex: 1 1 100%;
+      }
+
+      .memory-edit-input {
+        flex: 1 1 100%;
+      }
+    }

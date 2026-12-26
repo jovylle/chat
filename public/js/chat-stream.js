@@ -40,7 +40,9 @@
         // Ignored server-side for guests (no persist hook).
         conversationId: activeConversationId,
         // Edited message: the Worker truncates the saved thread at this index first.
-        ...(Number.isInteger(editIndex) && editIndex >= 0 ? { editIndex } : {})
+        ...(Number.isInteger(editIndex) && editIndex >= 0 ? { editIndex } : {}),
+        // Saved memories (only when the Memory switch is on).
+        ...(window.FeatMemory ? window.FeatMemory.getChatPayload() : {})
       };
 
       try {

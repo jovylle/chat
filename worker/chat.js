@@ -7,6 +7,8 @@
 // hook can save the assistant message (logged-in users). Net result: zero
 // runtime deps in the Worker, and the gateway token never leaves the server.
 
+import { buildMemorySystemMessage } from './memory.js';
+
 // Model aliases accepted by the gateway. Never provider model names.
 export const MODELS = {
   fast:  { label: 'Fast' },
@@ -147,7 +149,9 @@ export async function handleChat(req, env, ctx, persist) {
     return jsonResponse(500, { error: 'The chat service is not configured. Please try again later.' });
   }
 
+  const memoryMessage = buildMemorySystemMessage(body.memories);
   const messages = [
+    ...(memoryMessage ? [memoryMessage] : []),
     { role: 'system', content: systemPrompt || DEFAULT_SYSTEM_PROMPT },
     ...history,
     { role: 'user', content: message.trim() },

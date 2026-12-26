@@ -597,6 +597,7 @@
       authState.user = user;
       updateAccountButton();
       updateAuthModalView();
+      if (window.FeatMemory) await window.FeatMemory.onAuth(user);
       closeAuthModal();
       suppressAutoCreate = true;
       reloadConversations();
@@ -635,6 +636,7 @@
       authState.user = null;
       updateAccountButton();
       updateAuthModalView();
+      if (window.FeatMemory) window.FeatMemory.onLogout();
       closeAuthModal();
       reloadConversations();
       showToast('Logged out', 'success');

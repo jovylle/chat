@@ -10,6 +10,9 @@
         return;
       }
 
+      // "remember that ..." / "remember: ..." saves a memory before sending.
+      if (window.FeatMemory) window.FeatMemory.onSend(userMessage);
+
       addUserMessage(userMessage, false); // Don't save yet - will save in doFetch after success
       const loadingMessageId = addLoadingMessage();
       userInput.value = '';
