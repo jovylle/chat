@@ -17,6 +17,7 @@ import { handleMemories } from './memory.js';
 import { handleProjects } from './projects.js';
 import { handleResearch } from './research.js';
 import { handleShares } from './share.js';
+import { handleImageGen } from './image-gen.js';
 import { getSessionUser } from './db.js';
 
 // Browser origins allowed to read /api/* responses. Same-origin app, staging
@@ -114,6 +115,10 @@ export default {
 
     if (pathname === '/api/shares' || pathname.startsWith('/api/shares/')) {
       return withCors(request, await handleShares(request, env, pathname));
+    }
+
+    if (pathname === '/api/images/generate') {
+      return withCors(request, await handleImageGen(request, env, pathname));
     }
 
     return withCors(request, notFound());
