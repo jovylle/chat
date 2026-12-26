@@ -10,6 +10,7 @@ const ASSETS_TO_CACHE = [
   '/js/ui-events.js',
   '/js/feat-shortcuts.js',
   '/js/feat-search.js',
+  '/js/feat-folders.js',
   '/js/feat-code-blocks.js',
   '/js/feat-auto-titles.js',
   '/js/feat-edit-resend.js',
