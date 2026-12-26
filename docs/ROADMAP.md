@@ -24,7 +24,7 @@ https://chat.uft1.com. Update this file in the same commit.
 - [x] 1.8 LaTeX and Mermaid rendering (lazy-loaded)
 - [x] 1.9 Voice dictation into the input (Web Speech API, hidden if unsupported)
 - [x] 1.10 Auto-generated conversation titles
-- [ ] 1.11 Stop and Continue generating
+- [x] 1.11 Stop and Continue generating
 
 ## Batch 2: backend features
 - [ ] 2.1 Image and file attachments (R2 `ATTACHMENTS`), vision models
