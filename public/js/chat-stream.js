@@ -43,7 +43,9 @@
         // Edited message: the Worker truncates the saved thread at this index first.
         ...(Number.isInteger(editIndex) && editIndex >= 0 ? { editIndex } : {}),
         // Saved memories (only when the Memory switch is on).
-        ...(window.FeatMemory ? window.FeatMemory.getChatPayload() : {})
+        ...(window.FeatMemory ? window.FeatMemory.getChatPayload() : {}),
+        // Web search tool (only when the globe toggle is on).
+        ...(window.FeatWebSearch ? window.FeatWebSearch.getChatPayload() : {})
       };
 
       try {
@@ -144,7 +146,8 @@
       } else {
         renderNow();
         finalizeAiBubble(aiMessageContent, contentDiv, true, answeredBy);
-        updateActiveConversation(userMessage, fullText, { stopped: aborted, finishReason });
+        const sources = window.FeatWebSearch ? window.FeatWebSearch.readSources(response) : [];
+        updateActiveConversation(userMessage, fullText, { stopped: aborted, finishReason, sources });
         lastFailedUserMessage = null;
         if (streamError) showToast(streamError, 'error'); // partial response + late error
       }

@@ -3579,3 +3579,128 @@
         display: none;
       }
     }
+
+    /* --- Web search toggle + Sources row (public/js/feat-web-search.js) --- */
+    #web-search-btn {
+      flex: 0 0 auto;
+      width: 52px;
+      height: 52px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px var(--border-style) var(--border-color);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    #web-search-btn svg {
+      width: 20px;
+      height: 20px;
+      display: block;
+    }
+
+    #web-search-btn:hover,
+    #web-search-btn.active,
+    #web-search-btn.active:hover {
+      background: var(--accent-color);
+      border-color: var(--accent-color);
+      color: var(--bg-primary);
+    }
+
+    #web-search-btn:focus-visible {
+      outline: none;
+      border-color: var(--accent-color);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+    }
+
+    .web-sources {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin: 10px 0 0;
+    }
+
+    .web-sources-label {
+      font-size: var(--font-xs);
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .web-source-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      padding: 4px 10px 4px 6px;
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+      font-size: var(--font-xs);
+      line-height: 1.4;
+      text-decoration: none;
+      transition: border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .web-source-chip:hover,
+    .web-source-chip:focus-visible {
+      border-color: var(--accent-color);
+      color: var(--text-primary);
+    }
+
+    .web-source-chip:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+    }
+
+    .web-source-num {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-color);
+      color: var(--bg-primary);
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .web-source-domain {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 180px;
+    }
+
+    @media (max-width: 480px) {
+      .input-container {
+        gap: 4px;
+      }
+
+      #web-search-btn {
+        width: 36px;
+        height: 52px;
+      }
+
+      #web-search-btn svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      /* Reclaim room for the extra composer button so the 390px row stays readable. */
+      #send-button {
+        min-width: 60px;
+        padding: 10px 10px;
+      }
+
+      .web-source-domain {
+        max-width: 42vw;
+      }
+    }

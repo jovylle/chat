@@ -187,6 +187,7 @@
   function syncExtras(aiMsgEl) {
     if (window.FeatFeedback && window.FeatFeedback.sync) window.FeatFeedback.sync(aiMsgEl);
     if (window.FeatContinue && window.FeatContinue.sync) window.FeatContinue.sync(aiMsgEl);
+    if (window.FeatWebSearch && window.FeatWebSearch.sync) window.FeatWebSearch.sync(aiMsgEl);
   }
 
   // Attach a stored assistant message to its DOM bubble and show the switcher
@@ -241,6 +242,7 @@
     if (idx < 0) return false;
     addVersion(p.msg, content);
     if (meta && window.FeatContinue) window.FeatContinue.applyMeta(p.msg, meta);
+    if (meta && window.FeatWebSearch) window.FeatWebSearch.applyMeta(p.msg, meta);
     // Regenerating an earlier reply drops the later turns (and their versions),
     // matching the server's editIndex truncation.
     if (convo.messages.length > idx + 1) convo.messages.length = idx + 1;

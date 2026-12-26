@@ -424,6 +424,7 @@
         if (aiMessage) {
           const assistantMsg = { role: 'assistant', content: aiMessage };
           if (meta && window.FeatContinue) window.FeatContinue.applyMeta(assistantMsg, meta);
+          if (meta && window.FeatWebSearch) window.FeatWebSearch.applyMeta(assistantMsg, meta);
           convo.messages.push(assistantMsg);
         }
         if (window.FeatVersions) window.FeatVersions.onTurnSaved(activeConversationId);
@@ -571,6 +572,7 @@
             const messages = c.messages || [];
             if (window.FeatVersions) window.FeatVersions.mergeSyncedMessages(conversations[c.id], messages);
             if (window.FeatAttachments) window.FeatAttachments.mergeSyncedMessages(conversations[c.id], messages);
+            if (window.FeatWebSearch) window.FeatWebSearch.mergeSyncedMessages(conversations[c.id], messages);
             const local = conversations[c.id];
             conversations[c.id] = {
               id: c.id,

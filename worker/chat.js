@@ -8,6 +8,7 @@
 // runtime deps in the Worker, and the gateway token never leaves the server.
 
 import { buildMemorySystemMessage } from './memory.js';
+import { prepareWebSearch } from './web-search.js';
 
 // Model aliases accepted by the gateway. Never provider model names.
 // `vision` marks aliases whose chain can accept image_url content parts.
@@ -95,6 +96,7 @@ export const corsHeaders = {
   'Vary': 'Origin',
   'Access-Control-Allow-Headers': 'Content-Type',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Expose-Headers': 'X-Web-Sources',
   'Cache-Control': 'no-cache, no-store, must-revalidate',
   'Pragma': 'no-cache',
   'Expires': '0',
@@ -235,8 +237,10 @@ export async function handleChat(req, env, ctx, persist) {
   }
 
   const memoryMessage = buildMemorySystemMessage(body.memories);
+  const webSearch = await prepareWebSearch(body, message, isTitleRequest, env);
   const userMessageText = contentText(message).trim();
   const messages = [
+    ...(webSearch.systemMessage ? [webSearch.systemMessage] : []),
     ...(memoryMessage ? [memoryMessage] : []),
     { role: 'system', content: systemPrompt || DEFAULT_SYSTEM_PROMPT },
     ...history,
@@ -274,7 +278,7 @@ export async function handleChat(req, env, ctx, persist) {
   }
 
   const provider = upstream.headers.get('x-gateway-provider');
-  const gatewayHeaders = {};
+  const gatewayHeaders = { ...webSearch.headers };
   if (provider) gatewayHeaders['X-Gateway-Provider'] = provider;
 
   if (!upstream.ok) {
