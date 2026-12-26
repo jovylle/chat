@@ -6,7 +6,7 @@
 //             single-page-application fallback configured in wrangler.jsonc.
 //
 // Bindings (see wrangler.jsonc): ASSETS (static), DB (D1), ATTACHMENTS (R2,
-// Phase 4). Secrets: the 5 provider keys + SESSION_SECRET.
+// Phase 4). Secrets: GATEWAY_TOKEN + SESSION_SECRET; var: GATEWAY_URL.
 
 import { handleChat, handleModels, corsHeaders } from './chat.js';
 import { handleAuth } from './auth.js';

@@ -6,7 +6,7 @@
   <title>Chat Assistant Box - AI Chat Assistant</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Chat Assistant Box - Fast, modern AI chat interface with markdown support and beautiful dark theme">
-  <meta name="keywords" content="AI, chat, assistant, GPT-4o, Gemini, DeepSeek, Qwen, GLM, streaming, markdown">
+  <meta name="keywords" content="AI, chat, assistant, streaming, markdown">
   <meta name="author" content="jovylle">
   <meta name="theme-color" content="#0f0f0f" id="meta-theme-color">
   <link rel="manifest" href="manifest.webmanifest">
@@ -498,7 +498,7 @@
       display: flex;
       flex: 1;
       padding: 20px;
-      padding-bottom: calc(var(--input-offset, 96px) + 20px + env(safe-area-inset-bottom, 0px));
+      padding-bottom: 0; /* bottom space comes from .chat-messages::after (padding is dropped in scrolling flex containers) */
       overflow-y: auto;
       overflow-x: hidden;
       background: var(--bg-secondary);
@@ -533,6 +533,14 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
+    }
+
+    /* Spacer so the last message's action row clears the fixed input bar */
+    .chat-messages::after {
+      content: '';
+      display: block;
+      flex: 0 0 auto;
+      height: calc(var(--input-offset, 96px) + 24px + env(safe-area-inset-bottom, 0px));
     }
 
     .message {
@@ -737,6 +745,11 @@
       align-items: center;
       gap: 6px;
       white-space: nowrap;
+    }
+
+    .ai-message-provider {
+      opacity: 0.75;
+      font-size: var(--font-xs);
     }
 
     .ai-message-actions {
@@ -1400,50 +1413,6 @@
       color: var(--text-muted);
     }
 
-    .settings-toggle {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px;
-      background: var(--bg-tertiary);
-      border-radius: 8px;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-
-    .settings-toggle:hover {
-      background: var(--bg-primary);
-    }
-
-    .toggle-switch {
-      position: relative;
-      width: 48px;
-      height: 24px;
-      background: var(--bg-primary);
-      border-radius: 12px;
-      transition: background 0.3s;
-    }
-
-    .toggle-switch.active {
-      background: var(--accent-color);
-    }
-
-    .toggle-switch::after {
-      content: '';
-      position: absolute;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: white;
-      top: 3px;
-      left: 3px;
-      transition: transform 0.3s;
-    }
-
-    .toggle-switch.active::after {
-      transform: translateX(24px);
-    }
-
     .settings-button {
       background: var(--accent-color);
       color: white;
@@ -1481,21 +1450,10 @@
       flex: 1;
     }
 
-    .api-key-hint {
+    .settings-hint {
       font-size: var(--font-xs);
       color: var(--text-muted);
       margin-top: 4px;
-    }
-
-    .settings-badge {
-      display: inline-block;
-      background: var(--accent-color);
-      color: white;
-      font-size: var(--font-xs);
-      font-weight: 600;
-      padding: 4px 8px;
-      border-radius: 12px;
-      margin-left: 8px;
     }
 
     /* Responsive design */
@@ -1519,7 +1477,7 @@
       
       .chat-wrapper {
         padding: 12px;
-        padding-bottom: calc(var(--input-offset, 96px) + 12px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: 0;
       }
       
       .chat-messages {
@@ -1739,16 +1697,16 @@
         <button class="settings-close" id="settings-close">×</button>
       </div>
 
-      <!-- API Key Section -->
+      <!-- Chat Settings Section -->
       <div class="settings-section">
-        <h3>🔑 API Configuration</h3>
-        <p>Choose your AI model. The free service uses our keys. Add your own key for direct, unmetered access.</p>
+        <h3>⚙️ Chat Settings</h3>
+        <p>Choose how the assistant replies. Fast is the default and cheapest; Smart uses the stronger model.</p>
 
         <label style="display: block; margin-bottom: 8px; font-size: var(--font-sm); color: var(--text-primary); font-weight: 500;">Model</label>
         <select class="settings-select" id="model-select">
           <!-- Options populated from the MODELS registry at runtime -->
         </select>
-        <div class="api-key-hint" style="margin-top: 8px;">Fast Flash-tier models across providers: GPT-4o Mini, Gemini, DeepSeek, Qwen, GLM.</div>
+        <div class="settings-hint" style="margin-top: 8px;">Fast (default) or Smart.</div>
         
         <div style="margin-top: 20px;">
           <label style="display: block; margin-bottom: 8px; font-size: var(--font-sm); color: var(--text-primary); font-weight: 500;">
@@ -1761,30 +1719,7 @@
             rows="3"
             style="width: 100%; resize: vertical; min-height: 60px; font-family: inherit; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-primary);"
           ></textarea>
-          <div class="api-key-hint" style="margin-top: 6px;">Add context or instructions for the AI. Leave empty for default.</div>
-        </div>
-        
-        <div style="margin-top: 16px;">
-          <div class="settings-toggle" id="custom-api-toggle">
-            <span>Use Your Own API Key <span class="settings-badge">Advanced</span></span>
-            <div class="toggle-switch" id="custom-api-switch"></div>
-          </div>
-        </div>
-
-        <div id="custom-api-section" style="display: none; margin-top: 16px;">
-          <label style="display: block; margin-bottom: 8px; font-size: var(--font-sm); color: var(--text-primary); font-weight: 500;">Provider</label>
-          <select class="settings-select" id="api-provider">
-            <!-- Options populated from the PROVIDERS registry at runtime -->
-          </select>
-
-          <label style="display: block; margin: 16px 0 8px; font-size: var(--font-sm); color: var(--text-primary); font-weight: 500;">API Key</label>
-          <input type="password" class="settings-input" id="api-key-input" placeholder="sk-...">
-          <div class="api-key-hint">Your API key is stored locally and sent straight to the provider — never to our servers.</div>
-
-          <label style="display: block; margin: 16px 0 8px; font-size: var(--font-sm); color: var(--text-primary); font-weight: 500;">Custom Model</label>
-          <select class="settings-select" id="custom-model-select">
-            <!-- Options populated from the MODELS registry at runtime -->
-          </select>
+          <div class="settings-hint" style="margin-top: 6px;">Add context or instructions for the AI. Leave empty for default.</div>
         </div>
       </div>
 
@@ -1810,9 +1745,6 @@
         </p>
         <p style="font-size: var(--font-xs);">
           Privacy policy: <a href="/privacy-policy/" style="color: var(--accent-color);" target="_blank" rel="noopener noreferrer">chat.uft1.com/privacy-policy/</a>
-        </p>
-        <p style="font-size: var(--font-xs);">
-          Enable "Use Your Own API Key" in the settings to keep your provider credentials on-device while still powering the chat interface.
         </p>
       </div>
     </div>
@@ -1869,44 +1801,15 @@
     const APP_VERSION = '1.0.0-dev';
     const APP_PATCH = 'patch-2';
 
-    // --- Model & provider registry -------------------------------------------
-    // Adding a model later = one line here (and, for the proxy path, its key env
-    // in the Netlify function's PROVIDERS map). Every provider is OpenAI-compatible.
-    const PROVIDER_LABELS = {
-      'opencode-go': 'Muse Spark (OpenCode Go)',
-      openai:   'OpenAI',
-      gemini:   'Google Gemini',
-      deepseek: 'DeepSeek',
-      qwen:     'Qwen (Alibaba)',
-      glm:      'GLM (Z.ai)',
-    };
-    // Base URLs used only by the custom-key path (browser → provider directly).
-    const PROVIDER_BASE_URLS = {
-      'opencode-go': 'https://opencode.ai/inference/go/openai/v1',
-      openai:   'https://api.openai.com/v1',
-      gemini:   'https://generativelanguage.googleapis.com/v1beta/openai',
-      deepseek: 'https://api.deepseek.com',
-      qwen:     'https://dashscope-us.aliyuncs.com/compatible-mode/v1',
-      glm:      'https://api.z.ai/api/paas/v4',
-    };
-    // Fallback registry: replaced by the live list from GET /api/models
-    // (fetchModelAvailability, fired async after textarea focus).
+    // --- Model alias registry -----------------------------------------------
+    // Aliases are resolved by llm-gateway. Fallback list: replaced by the live
+    // list from GET /api/models (fired async after textarea focus).
     const MODELS = [
-      { slug: 'muse-spark-1.3-contributor', label: 'Muse Spark 1.3',  provider: 'opencode-go', api: 'responses' },
-      { slug: 'glm-5.3-flash',             label: 'GLM 5.3 Flash',   provider: 'opencode-go' },
-      { slug: 'gpt-4o-mini',       label: 'GPT-4o Mini',       provider: 'openai'   },
-      { slug: 'gemini-2.5-flash',  label: 'Gemini 2.5 Flash',  provider: 'gemini'   },
-      { slug: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash', provider: 'deepseek' },
-      { slug: 'qwen-flash',        label: 'Qwen Flash',        provider: 'qwen'     },
-      { slug: 'glm-4.6',           label: 'GLM 4.6',           provider: 'glm'      },
+      { slug: 'fast',  label: 'Fast' },
+      { slug: 'smart', label: 'Smart' },
     ];
-    const DEFAULT_MODEL = 'muse-spark-1.3-contributor';
-    const MAX_OUTPUT_TOKENS = 4096;
+    const DEFAULT_MODEL = 'fast';
     function isKnownModel(slug) { return MODELS.some(m => m.slug === slug); }
-    function getModel(slug) { return MODELS.find(m => m.slug === slug); }
-    // Wire API is per-model (default chat completions; Spark uses 'responses').
-    // A provider's models need not share one — see worker/chat.js.
-    function modelApi(slug) { const m = getModel(slug); return (m && m.api) || 'chat'; }
     const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
     
     // Conversation management
@@ -1937,11 +1840,6 @@
     const settingsBtn = document.getElementById('settings-btn');
     const settingsModal = document.getElementById('settings-modal');
     const settingsClose = document.getElementById('settings-close');
-    const customApiToggle = document.getElementById('custom-api-toggle');
-    const customApiSwitch = document.getElementById('custom-api-switch');
-    const customApiSection = document.getElementById('custom-api-section');
-    const apiProviderSelect = document.getElementById('api-provider');
-    const apiKeyInput = document.getElementById('api-key-input');
     const modelSelect = document.getElementById('model-select');
     const headerModelSelect = document.getElementById('header-model-selector');
     const exportAllBtn = document.getElementById('export-all-btn');
@@ -2051,11 +1949,8 @@
       updateCharCounter();
       resizeInput();
     }
-    // API Configuration
+    // Chat configuration
     let apiConfig = {
-      useCustomKey: false,
-      provider: 'openai',
-      apiKey: '',
       model: DEFAULT_MODEL,
       systemPrompt: ''
     };
@@ -2064,7 +1959,9 @@
       try {
         const stored = localStorage.getItem(API_CONFIG_KEY);
         if (stored) {
-          apiConfig = { ...apiConfig, ...JSON.parse(stored) };
+          const parsed = JSON.parse(stored) || {};
+          if (typeof parsed.model === 'string') apiConfig.model = parsed.model;
+          if (typeof parsed.systemPrompt === 'string') apiConfig.systemPrompt = parsed.systemPrompt;
         }
       } catch (e) {
         console.error('Failed to load API config:', e);
@@ -2079,75 +1976,25 @@
       }
     }
 
-    const customModelSelect = document.getElementById('custom-model-select');
     const systemPromptTextarea = document.getElementById('system-prompt');
 
-    // Build a model <select> from the registry, optionally grouped by provider.
-    function populateModelSelect(selectEl, { grouped = true } = {}) {
+    // Build a model <select> from the registry.
+    function populateModelSelect(selectEl) {
       if (!selectEl) return;
       const previous = selectEl.value;
       selectEl.innerHTML = '';
-      if (grouped) {
-        const byProvider = {};
-        MODELS.forEach(m => { (byProvider[m.provider] = byProvider[m.provider] || []).push(m); });
-        Object.keys(byProvider).forEach(p => {
-          const og = document.createElement('optgroup');
-          og.label = PROVIDER_LABELS[p] || p;
-          byProvider[p].forEach(m => og.appendChild(new Option(m.label, m.slug)));
-          selectEl.appendChild(og);
-        });
-      } else {
-        MODELS.forEach(m => selectEl.appendChild(new Option(m.label, m.slug)));
-      }
+      MODELS.forEach(m => selectEl.appendChild(new Option(m.label, m.slug)));
       if (previous && isKnownModel(previous)) selectEl.value = previous;
-    }
-
-    function populateProviderSelect(selectEl) {
-      if (!selectEl) return;
-      selectEl.innerHTML = '';
-      Object.keys(PROVIDER_LABELS).forEach(p => {
-        selectEl.appendChild(new Option(PROVIDER_LABELS[p], p));
-      });
     }
 
     function populateAllModelSelects() {
       populateModelSelect(modelSelect);
       populateModelSelect(headerModelSelect);
-      populateModelSelect(customModelSelect, { grouped: false });
-      populateProviderSelect(apiProviderSelect);
     }
 
-    // Disable proxy models whose server-side key isn't configured, and switch
-    // off an unavailable current selection. Custom-key path is unaffected.
-    function applyModelAvailability(providers) {
-      [modelSelect, headerModelSelect].forEach(sel => {
-        if (!sel) return;
-        Array.from(sel.querySelectorAll('option')).forEach(opt => {
-          const m = getModel(opt.value);
-          if (!m) return;
-          const ok = providers[m.provider] !== false;
-          opt.disabled = !ok;
-          opt.textContent = ok ? m.label : m.label + ' (unavailable)';
-        });
-      });
-      if (!apiConfig.useCustomKey) {
-        const current = getModel(apiConfig.model);
-        if (current && providers[current.provider] === false) {
-          const firstAvail = MODELS.find(m => providers[m.provider] !== false);
-          if (firstAvail) {
-            apiConfig.model = firstAvail.slug;
-            if (modelSelect) modelSelect.value = firstAvail.slug;
-            if (headerModelSelect) headerModelSelect.value = firstAvail.slug;
-            saveApiConfig();
-          }
-        }
-      }
-    }
-
-    // Live model list: rebuild the dropdown from GET /api/models (fired async
-    // after textarea focus, never blocking first paint), then disable proxy
-    // models whose server-side key isn't configured. Custom-key path unaffected.
-    async function fetchModelAvailability() {
+    // Live alias list: rebuild the dropdown from GET /api/models (fired async
+    // after textarea focus, never blocking first paint).
+    async function fetchModels() {
       try {
         const res = await fetch('/api/models', { method: 'GET' });
         if (!res.ok) return;
@@ -2156,27 +2003,24 @@
           const prev = apiConfig.model;
           MODELS.length = 0;
           data.models.forEach(m => {
-            if (m && m.slug && m.provider) MODELS.push({ slug: m.slug, label: m.label || m.slug, provider: m.provider, ...(m.api ? { api: m.api } : {}) });
+            if (m && (m.slug === 'fast' || m.slug === 'smart')) {
+              MODELS.push({ slug: m.slug, label: m.label || m.slug });
+            }
           });
+          if (!MODELS.length) return;
           populateAllModelSelects();
           if (isKnownModel(prev)) apiConfig.model = prev;
           else if (data.defaultModel && isKnownModel(data.defaultModel)) apiConfig.model = data.defaultModel;
-          else if (!isKnownModel(apiConfig.model) && MODELS.length) apiConfig.model = MODELS[0].slug;
+          else if (!isKnownModel(apiConfig.model)) apiConfig.model = MODELS[0].slug;
           updateApiUI();
         }
-        if (data && data.providers) applyModelAvailability(data.providers);
       } catch (e) {
-        // Leave all models enabled; a bad key just surfaces as a friendly error.
+        // Leave the fallback list in place; a failure surfaces as a friendly error.
       }
     }
 
     function updateApiUI() {
-      customApiSwitch.classList.toggle('active', apiConfig.useCustomKey);
-      customApiSection.style.display = apiConfig.useCustomKey ? 'block' : 'none';
-      apiProviderSelect.value = apiConfig.provider;
-      apiKeyInput.value = apiConfig.apiKey;
       modelSelect.value = apiConfig.model;
-      if (customModelSelect) customModelSelect.value = apiConfig.model;
       if (systemPromptTextarea) systemPromptTextarea.value = apiConfig.systemPrompt || '';
       if (headerModelSelect) headerModelSelect.value = apiConfig.model;
     }
@@ -2199,23 +2043,7 @@
       if (e.target === settingsModal) closeSettings();
     });
 
-    customApiToggle.addEventListener('click', () => {
-      apiConfig.useCustomKey = !apiConfig.useCustomKey;
-      saveApiConfig();
-      updateApiUI();
-    });
-
-    apiProviderSelect.addEventListener('change', () => {
-      apiConfig.provider = apiProviderSelect.value;
-      saveApiConfig();
-    });
-
-    apiKeyInput.addEventListener('input', () => {
-      apiConfig.apiKey = apiKeyInput.value.trim();
-      saveApiConfig();
-    });
-
-    // Free model selector (always visible)
+    // Model selector
     modelSelect.addEventListener('change', () => {
       apiConfig.model = modelSelect.value;
       if (headerModelSelect) headerModelSelect.value = modelSelect.value;
@@ -2239,21 +2067,13 @@
       });
     }
 
-    // Custom model selector (when using own API key)
-    if (customModelSelect) {
-      customModelSelect.addEventListener('change', () => {
-        apiConfig.model = customModelSelect.value;
-        saveApiConfig();
-      });
-    }
-
     // Export/Import Data
     function exportAllData() {
       const data = {
         version: '2.0',
         exportDate: new Date().toISOString(),
         conversations: conversations,
-        apiConfig: { ...apiConfig, apiKey: '' }, // Don't export API key
+        apiConfig: { ...apiConfig },
         theme: localStorage.getItem(THEME_KEY)
       };
       
@@ -2353,7 +2173,7 @@
       
       localStorage.clear();
       conversations = {};
-      apiConfig = { useCustomKey: false, provider: 'openai', apiKey: '', model: DEFAULT_MODEL, systemPrompt: '' };
+      apiConfig = { model: DEFAULT_MODEL, systemPrompt: '' };
       const newId = createConversation();
       switchConversation(newId);
       showToast('All data cleared', 'success');
@@ -2663,15 +2483,11 @@
       }
     }
 
-    // Both paths now stream raw OpenAI-compatible SSE: the custom-key path comes
-    // straight from the provider, and the proxy Worker passes the upstream SSE
-    // through unchanged. One parser handles both.
+    // The Worker streams OpenAI-compatible SSE from llm-gateway unchanged.
     function parseOpenAIStreamEvent(data) {
       const parsed = JSON.parse(data);
       return {
-        // Responses-API delta events carry a top-level `delta` string.
-        delta: parsed?.choices?.[0]?.delta?.content
-          || (typeof parsed?.delta === 'string' ? parsed.delta : '') || '',
+        delta: parsed?.choices?.[0]?.delta?.content || '',
         error: parsed?.error?.message || parsed?.error || null,
       };
     }
@@ -2680,17 +2496,11 @@
       currentAbortController = new AbortController();
       const history = getActiveConversationHistory();
 
-      // Custom key → browser calls the provider directly (never our server).
-      if (apiConfig.useCustomKey && apiConfig.apiKey) {
-        return sendViaCustomKey(userMessage, history, loadingMessageId);
-      }
-
       const requestBody = {
         message: userMessage,
         history: history,
         model: apiConfig.model,
         systemPrompt: apiConfig.systemPrompt,
-        provider: apiConfig.provider,
         // Logged-in users: the Worker persists this turn to the conversation.
         // Ignored server-side for guests (no persist hook).
         conversationId: activeConversationId
@@ -2716,62 +2526,6 @@
       }
     }
 
-    async function sendViaCustomKey(userMessage, history, loadingMessageId) {
-      const provider = apiConfig.provider;
-      const baseURL = PROVIDER_BASE_URLS[provider];
-      if (!baseURL) {
-        await handleResponseResult({
-          ok: false,
-          status: 400,
-          data: { error: `Provider "${provider}" is not supported.` }
-        }, userMessage, loadingMessageId);
-        return;
-      }
-
-      const systemPrompt = apiConfig.systemPrompt || 'You are a helpful chat assistant.';
-      const systemFirst = [{ role: 'system', content: systemPrompt }, ...history];
-      const isResponses = modelApi(apiConfig.model) === 'responses';
-      const url = isResponses ? baseURL + '/responses' : baseURL + '/chat/completions';
-      const payload = isResponses
-        ? {
-            model: apiConfig.model,
-            input: [...systemFirst, { role: 'user', content: userMessage }],
-            max_output_tokens: MAX_OUTPUT_TOKENS,
-            temperature: 0.7,
-            stream: true,
-          }
-        : {
-            model: apiConfig.model,
-            max_tokens: MAX_OUTPUT_TOKENS,
-            temperature: 0.7,
-            stream: true,
-            messages: [...systemFirst, { role: 'user', content: userMessage }]
-          };
-
-      try {
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + apiConfig.apiKey
-          },
-          body: JSON.stringify(payload),
-          signal: currentAbortController.signal
-        });
-
-        if (!response.ok || !response.body) {
-          const data = await response.json().catch(() => ({}));
-          const errorMsg = data?.error?.message || data?.error || 'Request failed';
-          await handleResponseResult({ ok: false, status: response.status, data: { error: errorMsg } }, userMessage, loadingMessageId);
-          return;
-        }
-
-        await streamAssistantResponse({ response, userMessage, loadingMessageId, parseEvent: parseOpenAIStreamEvent });
-      } catch (error) {
-        handleRequestError(error, loadingMessageId);
-      }
-    }
-
     // Consume an SSE stream into the loading bubble, rendering tokens as they
     // arrive (throttled) and finalizing markdown + highlighting on completion.
     async function streamAssistantResponse({ response, userMessage, loadingMessageId, parseEvent }) {
@@ -2787,6 +2541,7 @@
       const contentDiv = document.createElement('div');
       aiMessageContent.appendChild(contentDiv);
       loadingElement.appendChild(aiMessageContent);
+      const answeredBy = response.headers.get('X-Gateway-Provider') || '';
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -2835,18 +2590,18 @@
 
       if (!fullText && aborted) {
         contentDiv.innerHTML = marked.parse('*Generation stopped.*');
-        finalizeAiBubble(aiMessageContent, contentDiv, false);
+        finalizeAiBubble(aiMessageContent, contentDiv, false, answeredBy);
       } else if (!fullText && streamError) {
         contentDiv.innerHTML = marked.parse('**Error:** ' + streamError);
-        finalizeAiBubble(aiMessageContent, contentDiv, false);
+        finalizeAiBubble(aiMessageContent, contentDiv, false, answeredBy);
         showToast(streamError, 'error');
       } else if (!fullText) {
         contentDiv.innerHTML = marked.parse('**Error:** No response from the AI.');
-        finalizeAiBubble(aiMessageContent, contentDiv, false);
+        finalizeAiBubble(aiMessageContent, contentDiv, false, answeredBy);
         showToast('No response from the AI.', 'error');
       } else {
         renderNow();
-        finalizeAiBubble(aiMessageContent, contentDiv, true);
+        finalizeAiBubble(aiMessageContent, contentDiv, true, answeredBy);
         updateActiveConversation(userMessage, fullText);
         lastFailedUserMessage = null;
         if (streamError) showToast(streamError, 'error'); // partial response + late error
@@ -2857,9 +2612,9 @@
       scrollToBottom();
     }
 
-    function finalizeAiBubble(aiMessageContent, contentDiv, showRegenerate) {
+    function finalizeAiBubble(aiMessageContent, contentDiv, showRegenerate, answeredBy = '') {
       const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      aiMessageContent.appendChild(createAiMessageFooter(timestamp, showRegenerate, contentDiv.textContent || ''));
+      aiMessageContent.appendChild(createAiMessageFooter(timestamp, showRegenerate, contentDiv.textContent || '', answeredBy));
       aiMessageContent.appendChild(createQuickReplies());
       if (typeof Prism !== 'undefined') {
         installCodeCopyButtons(contentDiv);
@@ -3134,13 +2889,19 @@
       doFetch(newText, loadingMessageId);
     }
 
-    function createAiMessageFooter(timestamp, showRegenerate = true, speechText = '') {
+    function createAiMessageFooter(timestamp, showRegenerate = true, speechText = '', answeredBy = '') {
       const footer = document.createElement('div');
       footer.className = 'ai-message-footer';
 
       const timeSpan = document.createElement('span');
       timeSpan.className = 'ai-message-time';
       timeSpan.innerHTML = `${ICON_TEMPLATES.clock}<span>${timestamp}</span>`;
+      if (answeredBy) {
+        const providerSpan = document.createElement('span');
+        providerSpan.className = 'ai-message-provider';
+        providerSpan.textContent = 'via ' + answeredBy;
+        timeSpan.appendChild(providerSpan);
+      }
 
       const actions = document.createElement('span');
       actions.className = 'ai-message-actions';
@@ -3507,8 +3268,8 @@
       }
 
       // Keep the model selection valid; only fall back to the default if the
-      // stored model is no longer in the registry (e.g. a dropped Claude slug).
-      if (!apiConfig.useCustomKey && !isKnownModel(apiConfig.model)) {
+      // stored alias is no longer in the registry.
+      if (!isKnownModel(apiConfig.model)) {
         apiConfig.model = DEFAULT_MODEL;
         if (headerModelSelect) headerModelSelect.value = apiConfig.model;
         if (modelSelect) modelSelect.value = apiConfig.model;
@@ -3867,11 +3628,10 @@
     // Reflect the stored model in every selector now that options exist.
     if (modelSelect) modelSelect.value = apiConfig.model;
     if (headerModelSelect) headerModelSelect.value = apiConfig.model;
-    if (customModelSelect) customModelSelect.value = apiConfig.model;
     loadAllConversations();
     updateScrollToBottomVisibility();
-    // Non-blocking: hide models whose server-side key isn't configured.
-    fetchModelAvailability();
+    // Non-blocking: refresh the model alias list from the Worker.
+    fetchModels();
     // Non-blocking: restore session (if any) and sync conversations. Runs after
     // the textarea is already focused/typeable, so it never blocks instant write.
     initAuth();

@@ -1,46 +1,23 @@
-// Chat Assistant Box — AI proxy (Cloudflare Worker, streaming)
+// Chat Assistant Box — AI proxy to llm-gateway (Cloudflare Worker, streaming)
 //
-// Every supported provider exposes an OpenAI-compatible /chat/completions
-// endpoint with SSE streaming. Instead of an SDK, the Worker calls each
-// provider with plain `fetch` and passes the upstream OpenAI-format SSE
+// The Worker calls our OpenAI-compatible llm-gateway at
+// POST {GATEWAY_URL}/v1/chat/completions and passes its OpenAI-format SSE
 // through to the client *unchanged*. A `ReadableStream.tee()` splits the body:
 // one branch streams to the client, the other is accumulated so a persistence
-// hook can save the assistant message (used from Phase 3 for logged-in users).
-// Net result: zero runtime deps in the Worker.
+// hook can save the assistant message (logged-in users). Net result: zero
+// runtime deps in the Worker, and the gateway token never leaves the server.
 
-// Provider registry: base URL + which secret holds the server-side key.
-// Most providers are OpenAI-compatible /chat/completions. Providers with
-// `api: 'responses'` (Muse Spark via OpenCode Go) use the OpenAI Responses
-// API instead — see the adapter in handleChat.
-export const PROVIDERS = {
-  openai:       { baseURL: 'https://api.openai.com/v1',                                apiKeyEnv: 'MY_OPENAI_API' },
-  gemini:       { baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai', apiKeyEnv: 'MY_GEMINI_API' },
-  deepseek:     { baseURL: 'https://api.deepseek.com',                                 apiKeyEnv: 'MY_DEEPSEEK_API' },
-  qwen:         { baseURL: 'https://dashscope-us.aliyuncs.com/compatible-mode/v1',     apiKeyEnv: 'MY_QWEN_API' },
-  glm:          { baseURL: 'https://api.z.ai/api/paas/v4',                             apiKeyEnv: 'MY_GLM_API' },
-  'opencode-go': { baseURL: 'https://opencode.ai/inference/go/openai/v1',              apiKeyEnv: 'MY_OPENCODE_GO_API', api: 'responses' },
-};
-
-// Model registry (mirrors the frontend MODELS list). Maps slug -> provider so
-// routing keys off the model, never off a client-supplied provider string.
-// `vision` marks models that accept image_url content parts (Phase 4).
-// `label` is served to the frontend by GET /api/models (live dropdown).
+// Model aliases accepted by the gateway. Never provider model names.
 export const MODELS = {
-  'muse-spark-1.3-contributor': { provider: 'opencode-go', vision: true,  label: 'Muse Spark 1.3', api: 'responses' },
-  'glm-5.3-flash': { provider: 'opencode-go', vision: false, label: 'GLM 5.3 Flash', api: 'chat' },
-  'gpt-4o-mini':       { provider: 'openai',   vision: true,  label: 'GPT-4o Mini' },
-  'gemini-2.5-flash':  { provider: 'gemini',   vision: true,  label: 'Gemini 2.5 Flash' },
-  'deepseek-v4-flash': { provider: 'deepseek', vision: false, label: 'DeepSeek V4 Flash' },
-  'qwen-flash':        { provider: 'qwen',     vision: false, label: 'Qwen Flash' },
-  'glm-4.6':           { provider: 'glm',      vision: false, label: 'GLM 4.6' },
+  fast:  { label: 'Fast' },
+  smart: { label: 'Smart' },
 };
 
-const DEFAULT_MODEL = 'muse-spark-1.3-contributor';
+export const DEFAULT_MODEL = 'fast';
 const MAX_TOKENS = 4096;
-const TEMPERATURE = 0.7;
 const DEFAULT_SYSTEM_PROMPT = 'You are a helpful chat assistant.';
 // Generous input guard — blocks obviously abusive payloads, not normal use.
-// Real spend safety lives in each provider's dashboard cap (the user's keys).
+// The gateway also enforces input caps, max_tokens and a daily token cap.
 const MAX_INPUT_CHARS = 50000;
 
 // CORS: no `Access-Control-Allow-Origin` here by default. The entrypoint
@@ -55,56 +32,71 @@ export const corsHeaders = {
   'Expires': '0',
 };
 
-function jsonResponse(status, obj) {
+function jsonResponse(status, obj, extraHeaders = {}) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extraHeaders },
   });
 }
 
-// Build the OpenAI-compatible completions URL, tolerant of a trailing slash.
-function completionsUrl(baseURL) {
-  return baseURL.replace(/\/+$/, '') + '/chat/completions';
+function retryHint(retryAfter) {
+  const seconds = Number.parseInt(retryAfter || '', 10);
+  if (Number.isFinite(seconds) && seconds > 0) return ` Please try again in ${seconds} seconds.`;
+  return ' Please wait a moment and try again.';
 }
 
-function friendlyError(status, code) {
-  if (code === 'insufficient_quota') return 'API quota exceeded. Please try again later.';
-  if (code === 'rate_limit_exceeded' || status === 429) return 'Rate limit exceeded. Please wait a moment and try again.';
-  if (status === 401) return 'API key was rejected. Check your key configuration.';
+// Map gateway error statuses to short, friendly browser messages.
+function friendlyError(status, retryAfter) {
+  if (status === 401) return 'The chat service is not configured correctly. Please try again later.';
+  if (status === 403) return 'This chat service is currently disabled. Please try again later.';
+  if (status === 413) return 'Your message is too long. Please shorten it or start a new conversation.';
+  if (status === 429) return 'Rate limit reached.' + retryHint(retryAfter);
+  if (status === 503) return 'All models are busy right now.' + retryHint(retryAfter);
   return "Sorry, I'm having trouble processing your request. Please try again.";
 }
 
-function providerAvailability(env) {
-  const providers = {};
-  for (const [name, cfg] of Object.entries(PROVIDERS)) {
-    providers[name] = !!env[cfg.apiKeyEnv];
-  }
-  return providers;
-}
-
-// GET /api/models — live model list + availability probe: which providers
-// have a server key set. The frontend rebuilds its dropdown from `models`
-// (fired async after textarea focus, never blocking first paint).
-export function handleModels(env) {
+// GET /api/models — live alias list. The frontend rebuilds its dropdown from
+// `models` (fired async after textarea focus, never blocking first paint).
+export function handleModels() {
   const models = Object.entries(MODELS).map(([slug, m]) => ({
     slug,
     label: m.label || slug,
-    provider: m.provider,
-    ...(m.api ? { api: m.api } : {}),
   }));
   return jsonResponse(200, {
-    providers: providerAvailability(env),
     models,
     defaultModel: DEFAULT_MODEL,
   });
 }
 
-// POST /api/chat — proxy a streaming completion.
+function recordUsage(ctx, persist, { selectedModel, provider, inChars, assistantText, message, conversationId }) {
+  if (!ctx) return;
+  ctx.waitUntil(
+    Promise.resolve()
+      .then(() => {
+        console.log('Chat usage:', JSON.stringify({
+          model: selectedModel, provider: provider || 'gateway',
+          inChars, outChars: assistantText.length,
+        }));
+        if (persist) {
+          return persist({
+            userMessage: message.trim(),
+            model: selectedModel,
+            provider: provider || null,
+            assistantText,
+            conversationId,
+          });
+        }
+        return null;
+      })
+      .catch((e) => console.error('Chat accumulate error:', e?.message || e))
+  );
+}
+
+// POST /api/chat — proxy a completion through llm-gateway.
 //
-// `persist` is an optional async hook: `persist({ userMessage, model, provider,
-// getAssistantText })` where `getAssistantText()` resolves to the full
-// accumulated assistant reply once the upstream stream ends. It runs via
-// ctx.waitUntil so it never blocks the client stream. No-op before Phase 3.
+// `persist` is an optional async hook: it runs via ctx.waitUntil so it never
+// blocks the client stream. `stream: false` in the request body returns the
+// gateway's JSON response instead of SSE.
 export async function handleChat(req, env, ctx, persist) {
   let body;
   try {
@@ -113,7 +105,7 @@ export async function handleChat(req, env, ctx, persist) {
     return jsonResponse(400, { error: 'Invalid JSON body' });
   }
 
-  const { message, history = [], customApiKey, provider: bodyProvider, model, systemPrompt, conversationId } = body;
+  const { message, history = [], model, systemPrompt, conversationId } = body;
 
   if (!message || typeof message !== 'string' || message.trim().length === 0) {
     return jsonResponse(400, { error: 'Message is required and must be a non-empty string' });
@@ -134,21 +126,15 @@ export async function handleChat(req, env, ctx, persist) {
     return jsonResponse(413, { error: 'Message is too long. Please shorten it or start a new conversation.' });
   }
 
-  const selectedModel = model || DEFAULT_MODEL;
-  // Custom-key requests trust the client-selected provider; proxy requests
-  // resolve the provider from the model registry.
-  const provider = customApiKey
-    ? (bodyProvider || MODELS[selectedModel]?.provider)
-    : (MODELS[selectedModel]?.provider || bodyProvider);
-
-  if (!provider || !PROVIDERS[provider]) {
-    return jsonResponse(400, { error: `Unsupported model or provider for "${selectedModel}".` });
+  const selectedModel = model == null || model === '' ? DEFAULT_MODEL : model;
+  if (typeof selectedModel !== 'string' || !Object.prototype.hasOwnProperty.call(MODELS, selectedModel)) {
+    return jsonResponse(400, { error: 'Unsupported model. Choose "fast" or "smart".' });
   }
 
-  const cfg = PROVIDERS[provider];
-  const apiKey = customApiKey || env[cfg.apiKeyEnv];
-  if (!apiKey) {
-    return jsonResponse(500, { error: `The ${provider} API key is not configured.` });
+  const gatewayUrl = typeof env?.GATEWAY_URL === 'string' ? env.GATEWAY_URL.trim().replace(/\/+$/, '') : '';
+  const gatewayToken = typeof env?.GATEWAY_TOKEN === 'string' ? env.GATEWAY_TOKEN.trim() : '';
+  if (!gatewayUrl || !gatewayToken) {
+    return jsonResponse(500, { error: 'The chat service is not configured. Please try again later.' });
   }
 
   const messages = [
@@ -156,103 +142,125 @@ export async function handleChat(req, env, ctx, persist) {
     ...history,
     { role: 'user', content: message.trim() },
   ];
+  const stream = body.stream !== false;
 
-  // Forward client aborts (Stop button) to the upstream request.
+  // Forward client aborts (Stop button) to the gateway request.
   const abortController = new AbortController();
   if (req.signal) {
     if (req.signal.aborted) abortController.abort();
     else req.signal.addEventListener('abort', () => abortController.abort(), { once: true });
   }
 
-  // Wire API is per-model (a provider's models need not share one): the model
-  // entry's `api` wins, else the provider default, else chat completions.
-  const isResponses = (MODELS[selectedModel]?.api || cfg.api || 'chat') === 'responses';
-  const upstreamUrl = isResponses
-    ? cfg.baseURL.replace(/\/+$/, '') + '/responses'
-    : completionsUrl(cfg.baseURL);
-  // Responses API takes `input` + `max_output_tokens`; chat completions take
-  // `messages` + `max_tokens`. Same system-prompt-first message array either way.
-  const upstreamBody = isResponses
-    ? {
-        model: selectedModel,
-        input: messages,
-        max_output_tokens: MAX_TOKENS,
-        temperature: TEMPERATURE,
-        stream: true,
-      }
-    : {
-        model: selectedModel,
-        max_tokens: MAX_TOKENS,
-        temperature: TEMPERATURE,
-        messages,
-        stream: true,
-      };
-  // Go requires a stable per-conversation session id on every request
-  // (MissingSessionID 400 otherwise) — conversationId when the client has it,
-  // else a fresh id so the request still routes.
-  const extraHeaders = (provider === 'opencode-go')
-    ? { 'x-opencode-session': String(conversationId || crypto.randomUUID()) }
-    : {};
-
   let upstream;
   try {
-    upstream = await fetch(upstreamUrl, {
+    upstream = await fetch(gatewayUrl + '/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + apiKey,
-        ...extraHeaders,
+        'Authorization': 'Bearer ' + gatewayToken,
       },
-      body: JSON.stringify(upstreamBody),
+      body: JSON.stringify({
+        model: selectedModel,
+        messages,
+        stream,
+        max_tokens: MAX_TOKENS,
+      }),
       signal: abortController.signal,
     });
   } catch (error) {
     if (error?.name === 'AbortError') return new Response(null, { status: 499 });
-    console.error('Chat upstream error:', error?.message || error);
-    return jsonResponse(500, { error: friendlyError(500) });
+    console.error('Chat gateway error:', error?.message || error);
+    return jsonResponse(502, { error: "The chat service is unreachable right now. Please try again." });
   }
 
-  if (!upstream.ok || !upstream.body) {
-    // Surface the provider error as a friendly message, extracting its code.
-    // Log status + body snippet server-side (tail) — otherwise undiagnosable.
-    let code = null;
+  const provider = upstream.headers.get('x-gateway-provider');
+  const gatewayHeaders = {};
+  if (provider) gatewayHeaders['X-Gateway-Provider'] = provider;
+
+  if (!upstream.ok) {
+    // Log status + type server-side for diagnosis; never log the token or
+    // expose the raw gateway error to the browser.
+    let snippet = '';
     try {
-      const errText = await upstream.text();
+      snippet = await upstream.text();
       try {
-        const errBody = JSON.parse(errText);
-        code = errBody?.error?.code || errBody?.error?.type || null;
+        const parsed = JSON.parse(snippet);
+        snippet = parsed?.error?.type || parsed?.error?.message || '';
       } catch { /* non-JSON error body */ }
-      console.error('Chat upstream non-ok:', upstream.status, provider, selectedModel, errText.slice(0, 500));
     } catch { /* unreadable error body */ }
-    const status = upstream.status === 429 ? 429 : upstream.status;
-    return jsonResponse(status, { error: friendlyError(upstream.status, code) });
+    console.error('Chat gateway non-ok:', upstream.status, selectedModel, String(snippet).slice(0, 200));
+    const retryAfter = upstream.headers.get('retry-after');
+    const errorHeaders = { ...gatewayHeaders };
+    if (retryAfter) errorHeaders['Retry-After'] = retryAfter;
+    return jsonResponse(upstream.status, { error: friendlyError(upstream.status, retryAfter) }, errorHeaders);
   }
 
-  // Responses SSE (`response.output_text.delta`) is translated into OpenAI
-  // chat-completion SSE (`choices[0].delta.content`) so the client parser and
-  // the persist accumulator below stay provider-agnostic.
-  let clientSource = upstream.body;
-  if (isResponses) clientSource = translateResponsesStream(upstream.body);
+  if (!upstream.body) {
+    console.error('Chat gateway returned an empty body:', upstream.status, selectedModel);
+    return jsonResponse(502, { error: "The chat service is unreachable right now. Please try again." }, gatewayHeaders);
+  }
 
-  // tee() the (translated) body: one branch to the client verbatim, one
-  // accumulated for usage logging (+ the persistence hook for logged-in
-  // users). The accumulate branch runs in waitUntil so it never delays or
-  // blocks the client stream. Char counts ≈ tokens ÷ 4 for cost visibility.
-  const [clientBranch, persistBranch] = clientSource.tee();
+  const contentType = upstream.headers.get('content-type') || '';
+
+  // Non-SSE success (JSON response). Honor `stream: false`; if a stream was
+  // requested but the gateway answered with JSON, re-emit it as SSE so the
+  // frontend's stream parser still works.
+  if (!contentType.includes('text/event-stream')) {
+    const raw = await upstream.text();
+    let assistantText = '';
+    try {
+      const data = JSON.parse(raw);
+      assistantText = data?.choices?.[0]?.message?.content || '';
+    } catch { /* pass the raw body through */ }
+    recordUsage(ctx, persist, {
+      selectedModel, provider, inChars: totalChars, assistantText, message, conversationId,
+    });
+    if (!stream) {
+      return new Response(raw, {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json', ...gatewayHeaders },
+      });
+    }
+    const enc = new TextEncoder();
+    const sse = assistantText
+      ? 'data: ' + JSON.stringify({ choices: [{ delta: { content: assistantText } }] }) + '\n\n'
+      : '';
+    const streamBody = new ReadableStream({
+      start(controller) {
+        if (sse) controller.enqueue(enc.encode(sse));
+        controller.enqueue(enc.encode('data: [DONE]\n\n'));
+        controller.close();
+      },
+    });
+    return new Response(streamBody, {
+      status: 200,
+      headers: {
+        ...corsHeaders,
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'X-Accel-Buffering': 'no',
+        ...gatewayHeaders,
+      },
+    });
+  }
+
+  // SSE: tee() one branch to the client verbatim, one accumulated for usage
+  // logging (+ the persistence hook for logged-in users). The accumulate
+  // branch runs in waitUntil so it never delays or blocks the client stream.
+  const [clientBranch, persistBranch] = upstream.body.tee();
 
   if (ctx) {
     ctx.waitUntil(
       accumulateAssistantText(persistBranch)
         .then((assistantText) => {
           console.log('Chat usage:', JSON.stringify({
-            model: selectedModel, provider,
+            model: selectedModel, provider: provider || 'gateway',
             inChars: totalChars, outChars: assistantText.length,
           }));
           if (persist) {
             return persist({
               userMessage: message.trim(),
               model: selectedModel,
-              provider,
+              provider: provider || null,
               assistantText,
               conversationId,
             });
@@ -273,57 +281,7 @@ export async function handleChat(req, env, ctx, persist) {
       ...corsHeaders,
       'Content-Type': 'text/event-stream; charset=utf-8',
       'X-Accel-Buffering': 'no',
-    },
-  });
-}
-
-// Translate an OpenAI Responses SSE stream into OpenAI chat-completion SSE
-// (`data: {"choices":[{"delta":{"content":...}}]}` … `data: [DONE]`), so the
-// frontend's single parseOpenAIStreamEvent and accumulateAssistantText below
-// never need provider special-casing. Non-delta events (created, done,
-// completed) are swallowed; error events are re-emitted as `{error}` chunks.
-function translateResponsesStream(upstreamBody) {
-  const reader = upstreamBody.getReader();
-  const decoder = new TextDecoder();
-  const encoder = new TextEncoder();
-  let buffer = '';
-  const doneChunk = encoder.encode('data: [DONE]\n\n');
-  return new ReadableStream({
-    async start(controller) {
-      try {
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          let idx;
-          while ((idx = buffer.indexOf('\n\n')) !== -1) {
-            const rawEvent = buffer.slice(0, idx);
-            buffer = buffer.slice(idx + 2);
-            for (const rawLine of rawEvent.split('\n')) {
-              const line = rawLine.trim();
-              if (!line.startsWith('data:')) continue;
-              const data = line.slice(5).trim();
-              if (!data || data === '[DONE]') continue;
-              let obj;
-              try { obj = JSON.parse(data); } catch { continue; }
-              if (typeof obj?.delta === 'string' && obj.delta) {
-                controller.enqueue(encoder.encode(
-                  'data: ' + JSON.stringify({ choices: [{ delta: { content: obj.delta } }] }) + '\n\n'
-                ));
-              } else if (obj?.error) {
-                controller.enqueue(encoder.encode(
-                  'data: ' + JSON.stringify({ error: obj.error }) + '\n\n'
-                ));
-              }
-            }
-          }
-        }
-      } catch { /* upstream aborted mid-stream; close with what we have */ }
-      try { controller.enqueue(doneChunk); } catch { /* already closed */ }
-      controller.close();
-    },
-    cancel() {
-      reader.cancel().catch(() => {});
+      ...gatewayHeaders,
     },
   });
 }

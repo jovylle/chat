@@ -5,6 +5,13 @@
   "main": "worker/index.js",
   "compatibility_date": "2025-04-01",
 
+  // llm-gateway base URL (plain var). Replace the placeholder with the deployed
+  // gateway URL before deploying. The server bot token is a secret, never a var:
+  //   wrangler secret put GATEWAY_TOKEN
+  "vars": {
+    "GATEWAY_URL": "https://llm-gateway.jovyllebermudez.workers.dev"
+  },
+
   // Static Assets: serve public/ verbatim. The Worker runs *first* only for
   // /api/*, so static hits never spin up the Worker. SPA fallback serves
   // index.html for unknown non-asset paths (replaces the Netlify /* → / rewrite).
