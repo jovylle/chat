@@ -42,7 +42,11 @@
         // Edited message: the Worker truncates the saved thread at this index first.
         ...(Number.isInteger(editIndex) && editIndex >= 0 ? { editIndex } : {}),
         // Saved memories (only when the Memory switch is on).
-        ...(window.FeatMemory ? window.FeatMemory.getChatPayload() : {})
+        ...(window.FeatMemory ? window.FeatMemory.getChatPayload() : {}),
+        // Project context for the active chat: logged-in users send only the
+        // project id (Worker loads it with an ownership check); guests send the
+        // validated projectContext (capped server-side at 150KB).
+        ...(window.FeatProjects ? window.FeatProjects.getChatPayload(activeConversationId) : {})
       };
 
       try {

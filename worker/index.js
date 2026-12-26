@@ -13,6 +13,7 @@ import { handleAuth } from './auth.js';
 import { handleConversations, persistChatTurn } from './conversations.js';
 import { handleFeedback } from './feedback.js';
 import { handleMemories } from './memory.js';
+import { handleProjects } from './projects.js';
 import { getSessionUser } from './db.js';
 
 // Browser origins allowed to read /api/* responses. Same-origin app, staging
@@ -71,7 +72,7 @@ export default {
       const persist = user
         ? (data) => persistChatTurn(env, user.id, data)
         : null;
-      return withCors(request, await handleChat(request, env, ctx, persist));
+      return withCors(request, await handleChat(request, env, ctx, persist, user));
     }
 
     if (pathname.startsWith('/api/auth/')) {
@@ -88,6 +89,10 @@ export default {
 
     if (pathname === '/api/memories' || pathname.startsWith('/api/memories/')) {
       return withCors(request, await handleMemories(request, env, pathname));
+    }
+
+    if (pathname === '/api/projects' || pathname.startsWith('/api/projects/')) {
+      return withCors(request, await handleProjects(request, env, pathname));
     }
 
     return withCors(request, notFound());

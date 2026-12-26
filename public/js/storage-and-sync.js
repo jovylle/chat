@@ -576,9 +576,10 @@
               updated: c.updated,
               tokenCount: c.tokenCount || 0,
               pinned: !!c.pinned,
-              // folderId is local-only: the server has no folder column and
-              // ignores unknown fields, so keep the local cache's assignment.
+              // folderId and projectId are local-only: the server has no column
+              // and ignores unknown fields, so keep the local cache's assignments.
               ...(local && local.folderId ? { folderId: local.folderId } : {}),
+              ...(local && local.projectId ? { projectId: local.projectId } : {}),
             };
           }
         }
@@ -598,6 +599,7 @@
       updateAccountButton();
       updateAuthModalView();
       if (window.FeatMemory) await window.FeatMemory.onAuth(user);
+      if (window.FeatProjects) await window.FeatProjects.onAuth(user);
       closeAuthModal();
       suppressAutoCreate = true;
       reloadConversations();
@@ -637,6 +639,7 @@
       updateAccountButton();
       updateAuthModalView();
       if (window.FeatMemory) window.FeatMemory.onLogout();
+      if (window.FeatProjects) window.FeatProjects.onLogout();
       closeAuthModal();
       reloadConversations();
       showToast('Logged out', 'success');

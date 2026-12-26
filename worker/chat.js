@@ -8,6 +8,7 @@
 // runtime deps in the Worker, and the gateway token never leaves the server.
 
 import { buildMemorySystemMessage } from './memory.js';
+import { buildProjectChatMessages } from './projects.js';
 
 // Model aliases accepted by the gateway. Never provider model names.
 export const MODELS = {
@@ -103,7 +104,7 @@ function recordUsage(ctx, persist, { selectedModel, provider, inChars, assistant
 // `persist` is an optional async hook: it runs via ctx.waitUntil so it never
 // blocks the client stream. `stream: false` in the request body returns the
 // gateway's JSON response instead of SSE.
-export async function handleChat(req, env, ctx, persist) {
+export async function handleChat(req, env, ctx, persist, user = null) {
   let body;
   try {
     body = await req.json();
@@ -150,8 +151,12 @@ export async function handleChat(req, env, ctx, persist) {
   }
 
   const memoryMessage = buildMemorySystemMessage(body.memories);
+  // Project context: resolved from D1 for logged-in users (body.project.id),
+  // or validated/capped from body.projectContext for guests.
+  const projectMessages = await buildProjectChatMessages(env, user, body);
   const messages = [
     ...(memoryMessage ? [memoryMessage] : []),
+    ...projectMessages,
     { role: 'system', content: systemPrompt || DEFAULT_SYSTEM_PROMPT },
     ...history,
     { role: 'user', content: message.trim() },
