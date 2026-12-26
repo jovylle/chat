@@ -11,6 +11,7 @@ const ASSETS_TO_CACHE = [
   '/js/feat-shortcuts.js',
   '/js/feat-search.js',
   '/js/feat-code-blocks.js',
+  '/js/feat-auto-titles.js',
   '/styles.css',
   '/prism.css',
   '/prism.js',

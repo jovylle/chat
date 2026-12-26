@@ -15,6 +15,8 @@ export const MODELS = {
 
 export const DEFAULT_MODEL = 'fast';
 const MAX_TOKENS = 4096;
+// Title requests (`purpose: 'title'`) only need a few words; never persisted.
+export const TITLE_MAX_TOKENS = 64;
 const DEFAULT_SYSTEM_PROMPT = 'You are a helpful chat assistant.';
 // Generous input guard — blocks obviously abusive payloads, not normal use.
 // The gateway also enforces input caps, max_tokens and a daily token cap.
@@ -106,6 +108,8 @@ export async function handleChat(req, env, ctx, persist) {
   }
 
   const { message, history = [], model, systemPrompt, conversationId } = body;
+  const isTitleRequest = body.purpose === 'title';
+  const persistTurn = isTitleRequest ? null : persist;
 
   if (!message || typeof message !== 'string' || message.trim().length === 0) {
     return jsonResponse(400, { error: 'Message is required and must be a non-empty string' });
@@ -163,7 +167,7 @@ export async function handleChat(req, env, ctx, persist) {
         model: selectedModel,
         messages,
         stream,
-        max_tokens: MAX_TOKENS,
+        max_tokens: isTitleRequest ? TITLE_MAX_TOKENS : MAX_TOKENS,
       }),
       signal: abortController.signal,
     });
@@ -212,7 +216,7 @@ export async function handleChat(req, env, ctx, persist) {
       const data = JSON.parse(raw);
       assistantText = data?.choices?.[0]?.message?.content || '';
     } catch { /* pass the raw body through */ }
-    recordUsage(ctx, persist, {
+    recordUsage(ctx, persistTurn, {
       selectedModel, provider, inChars: totalChars, assistantText, message, conversationId,
     });
     if (!stream) {
@@ -256,8 +260,8 @@ export async function handleChat(req, env, ctx, persist) {
             model: selectedModel, provider: provider || 'gateway',
             inChars: totalChars, outChars: assistantText.length,
           }));
-          if (persist) {
-            return persist({
+          if (persistTurn) {
+            return persistTurn({
               userMessage: message.trim(),
               model: selectedModel,
               provider: provider || null,

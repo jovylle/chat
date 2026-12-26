@@ -269,6 +269,7 @@
       const newTitle = prompt('Rename conversation', convo.title);
       if (!newTitle) return;
       convo.title = newTitle.trim().slice(0, 60) || convo.title;
+      convo.titleManual = true;
       convo.updated = Date.now();
       ConversationStore.mirrorPatch(conversationId, { title: convo.title });
       saveAllConversations();
@@ -402,7 +403,7 @@
       const convo = conversations[activeConversationId];
       
       // Update title from first user message (before adding messages)
-      if (convo.messages.length === 0 && userMessage) {
+      if (convo.messages.length === 0 && userMessage && !convo.titleManual) {
         convo.title = generateTitle(userMessage);
       }
       
@@ -423,6 +424,9 @@
       // Save
       saveAllConversations();
       renderConversationList();
+      if (aiMessage && window.FeatAutoTitles && typeof window.FeatAutoTitles.onAssistantReply === 'function') {
+        window.FeatAutoTitles.onAssistantReply(activeConversationId);
+      }
     }
 
     function getActiveConversationHistory() {
