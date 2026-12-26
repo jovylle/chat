@@ -38,4 +38,4 @@ https://chat.uft1.com. Update this file in the same commit.
 - [x] 3.2 Sandboxed code execution
 - [x] 3.3 Image generation
 - [x] 3.4 Voice mode
-- [ ] 3.5 Deep research
+- [x] 3.5 Deep research
