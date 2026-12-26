@@ -13,6 +13,7 @@ const ASSETS_TO_CACHE = [
   '/js/feat-folders.js',
   '/js/feat-projects.js',
   '/js/feat-artifacts.js',
+  '/js/feat-code-exec.js',
   '/js/feat-code-blocks.js',
   '/js/feat-auto-titles.js',
   '/js/feat-edit-resend.js',

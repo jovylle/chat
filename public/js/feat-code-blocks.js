@@ -157,6 +157,10 @@
         if (globalThis.FeatArtifacts && typeof globalThis.FeatArtifacts.attach === 'function') {
           globalThis.FeatArtifacts.attach(block, pre, rawLang);
         }
+        // feat-code-exec.js adds a Run button for javascript/python blocks.
+        if (globalThis.FeatCodeExec && typeof globalThis.FeatCodeExec.attach === 'function') {
+          globalThis.FeatCodeExec.attach(block, pre, rawLang);
+        }
       }
 
       function enhance(container) {
