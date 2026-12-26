@@ -25,6 +25,7 @@ const ASSETS_TO_CACHE = [
   '/js/feat-attachments.js',
   '/js/feat-web-search.js',
   '/js/feat-share.js',
+  '/js/feat-image-gen.js',
   '/js/feat-voice-mode.js',
   '/styles.css',
   '/prism.css',

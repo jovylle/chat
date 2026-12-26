@@ -60,5 +60,10 @@
   // API returns 501 and the app keeps working.
   "r2_buckets": [
     { "binding": "ATTACHMENTS", "bucket_name": "chat-attachments" }
-  ]
+  ],
+
+  // Workers AI binding (item 3.3: image generation with flux-1-schnell).
+  // Local `wrangler dev` calls it remotely when logged in; without the binding
+  // POST /api/images/generate returns 501 and the app keeps working.
+  "ai": { "binding": "AI" }
 }
