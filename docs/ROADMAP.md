@@ -27,7 +27,7 @@ https://chat.uft1.com. Update this file in the same commit.
 - [x] 1.11 Stop and Continue generating
 
 ## Batch 2: backend features
-- [ ] 2.1 Image and file attachments (R2 `ATTACHMENTS`), vision models
+- [x] 2.1 Image and file attachments (R2 `ATTACHMENTS`), vision models
 - [ ] 2.2 Web search tool
 - [x] 2.3 Saved memory
 - [ ] 2.4 Projects (shared instructions and files per project)

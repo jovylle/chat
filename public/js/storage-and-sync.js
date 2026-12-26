@@ -223,6 +223,7 @@
       for (const msg of convo.messages) {
         if (msg.role === 'user') {
           addUserMessage(msg.content, false);
+          if (window.FeatAttachments) window.FeatAttachments.applyStoredMessage(chatBox.lastElementChild, msg);
         } else if (msg.role === 'assistant') {
           await addAIMessage(msg.content, false, msg);
         }
@@ -416,7 +417,9 @@
       const regenerated = window.FeatVersions && window.FeatVersions.commitRegen(activeConversationId, aiMessage, meta);
       if (!regenerated) {
         if (userMessage) {
-          convo.messages.push({ role: 'user', content: userMessage });
+          const userEntry = { role: 'user', content: userMessage };
+          if (window.FeatAttachments) window.FeatAttachments.decorateSavedMessage(userEntry, userMessage);
+          convo.messages.push(userEntry);
         }
         if (aiMessage) {
           const assistantMsg = { role: 'assistant', content: aiMessage };
@@ -567,6 +570,7 @@
             const c = full.data.conversation;
             const messages = c.messages || [];
             if (window.FeatVersions) window.FeatVersions.mergeSyncedMessages(conversations[c.id], messages);
+            if (window.FeatAttachments) window.FeatAttachments.mergeSyncedMessages(conversations[c.id], messages);
             const local = conversations[c.id];
             conversations[c.id] = {
               id: c.id,

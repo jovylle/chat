@@ -2910,3 +2910,302 @@
         flex: 1 1 100%;
       }
     }
+
+    /* --- Attachments (public/js/feat-attachments.js) --- */
+    #attachment-btn {
+      flex: 0 0 auto;
+      width: 52px;
+      height: 52px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px var(--border-style) var(--border-color);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    #attachment-btn svg {
+      width: 20px;
+      height: 20px;
+      display: block;
+    }
+
+    #attachment-btn:hover {
+      background: var(--accent-color);
+      border-color: var(--accent-color);
+      color: #ffffff;
+    }
+
+    #attachment-btn:focus-visible {
+      outline: none;
+      border-color: var(--accent-color);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+    }
+
+    .composer-attachments {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .composer-attachments[hidden],
+    .attachment-preview[hidden],
+    .attachment-notice[hidden] {
+      display: none;
+    }
+
+    .attachment-preview {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-start;
+    }
+
+    .attachment-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 210px;
+      min-height: 36px;
+      padding: 4px 6px 4px 4px;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-size: var(--font-xs);
+    }
+
+    .attachment-chip-thumb {
+      width: 32px;
+      height: 32px;
+      flex: 0 0 auto;
+      object-fit: cover;
+      border-radius: 6px;
+      display: block;
+    }
+
+    .attachment-chip-icon {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+    }
+
+    .attachment-chip-icon svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+
+    .attachment-chip-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .attachment-remove {
+      flex: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .attachment-remove:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .attachment-notice {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-size: var(--font-xs);
+      box-shadow: var(--shadow-light);
+    }
+
+    .attachment-notice-text {
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+
+    .attachment-notice-switch {
+      flex: 0 0 auto;
+      padding: 5px 10px;
+      border: none;
+      border-radius: 7px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: var(--font-xs);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .attachment-notice-switch:hover {
+      background: #1d4ed8;
+    }
+
+    .attachment-notice-dismiss {
+      flex: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .attachment-notice-dismiss:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .input-container.attachment-drag-over {
+      outline: 2px dashed #60a5fa;
+      outline-offset: -6px;
+    }
+
+    html[data-theme="light"] .input-container.attachment-drag-over {
+      outline-color: #2563eb;
+    }
+
+    .user-message-inner.has-attachments {
+      flex-wrap: wrap;
+    }
+
+    .user-attachments {
+      flex: 0 0 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-end;
+      margin-bottom: 6px;
+    }
+
+    .user-attachment-thumb {
+      width: 120px;
+      height: 120px;
+      max-width: 32vw;
+      max-height: 32vw;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.15);
+      display: block;
+    }
+
+    .user-attachment-file {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-size: var(--font-xs);
+    }
+
+    .user-attachment-file-icon {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .user-attachment-file-icon svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+    }
+
+    .user-attachment-file-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .user-message-inner.has-attachments .user-message-text:empty {
+      display: none;
+    }
+
+    @media (max-width: 480px) {
+      .input-container {
+        gap: 6px;
+        padding: 10px;
+      }
+
+      /* Keep the row [textarea][mic][Send] wide enough on 390px screens:
+         the paperclip sits inside the textarea's left padding. */
+      #attachment-btn {
+        position: absolute;
+        left: 16px;
+        bottom: 13px;
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        z-index: 2;
+      }
+
+      #attachment-btn svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      #user-input {
+        padding-left: 48px;
+        padding-right: 8px;
+      }
+
+      #send-button {
+        padding: 10px 12px;
+      }
+
+      .attachment-chip {
+        max-width: 100%;
+      }
+
+      .attachment-notice {
+        padding: 7px 8px;
+      }
+
+      .user-attachment-thumb {
+        width: 96px;
+        height: 96px;
+        max-width: 38vw;
+        max-height: 38vw;
+      }
+    }
