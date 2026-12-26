@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chat-assistant-box-shell-v25';
+const CACHE_NAME = 'chat-assistant-box-shell-v26';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
