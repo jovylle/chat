@@ -9,6 +9,7 @@
 
 import { buildMemorySystemMessage } from './memory.js';
 import { prepareWebSearch } from './web-search.js';
+import { buildProjectChatMessages } from './projects.js';
 
 // Model aliases accepted by the gateway. Never provider model names.
 // `vision` marks aliases whose chain can accept image_url content parts.
@@ -170,7 +171,7 @@ function recordUsage(ctx, persist, { selectedModel, provider, inChars, assistant
 // `persist` is an optional async hook: it runs via ctx.waitUntil so it never
 // blocks the client stream. `stream: false` in the request body returns the
 // gateway's JSON response instead of SSE.
-export async function handleChat(req, env, ctx, persist) {
+export async function handleChat(req, env, ctx, persist, user = null) {
   let body;
   try {
     body = await req.json();
@@ -238,10 +239,14 @@ export async function handleChat(req, env, ctx, persist) {
 
   const memoryMessage = buildMemorySystemMessage(body.memories);
   const webSearch = await prepareWebSearch(body, message, isTitleRequest, env);
+  // Project context: resolved from D1 for logged-in users (body.project.id),
+  // or validated/capped from body.projectContext for guests.
+  const projectMessages = await buildProjectChatMessages(env, user, body);
   const userMessageText = contentText(message).trim();
   const messages = [
     ...(webSearch.systemMessage ? [webSearch.systemMessage] : []),
     ...(memoryMessage ? [memoryMessage] : []),
+    ...projectMessages,
     { role: 'system', content: systemPrompt || DEFAULT_SYSTEM_PROMPT },
     ...history,
     { role: 'user', content: typeof message === 'string' ? message.trim() : message },

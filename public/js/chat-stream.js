@@ -45,7 +45,11 @@
         // Saved memories (only when the Memory switch is on).
         ...(window.FeatMemory ? window.FeatMemory.getChatPayload() : {}),
         // Web search tool (only when the globe toggle is on).
-        ...(window.FeatWebSearch ? window.FeatWebSearch.getChatPayload() : {})
+        ...(window.FeatWebSearch ? window.FeatWebSearch.getChatPayload() : {}),
+        // Project context for the active chat: logged-in users send only the
+        // project id (Worker loads it with an ownership check); guests send the
+        // validated projectContext (capped server-side at 150KB).
+        ...(window.FeatProjects ? window.FeatProjects.getChatPayload(activeConversationId) : {})
       };
 
       try {

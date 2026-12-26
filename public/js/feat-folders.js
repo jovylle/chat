@@ -62,6 +62,8 @@
     const root = [];
     Object.keys(store || {}).forEach((id) => {
       const convo = store[id] || {};
+      // Project chats are grouped under the project section (feat-projects.js).
+      if (convo.projectId) return;
       const item = { id, convo };
       const fid = typeof convo.folderId === 'string' ? convo.folderId : '';
       if (fid && buckets.has(fid)) buckets.get(fid).push(item);

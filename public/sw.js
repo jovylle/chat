@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chat-assistant-box-shell-v22';
+const CACHE_NAME = 'chat-assistant-box-shell-v23';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -11,6 +11,7 @@ const ASSETS_TO_CACHE = [
   '/js/feat-shortcuts.js',
   '/js/feat-search.js',
   '/js/feat-folders.js',
+  '/js/feat-projects.js',
   '/js/feat-code-blocks.js',
   '/js/feat-auto-titles.js',
   '/js/feat-edit-resend.js',
