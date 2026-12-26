@@ -22,7 +22,7 @@ https://chat.uft1.com. Update this file in the same commit.
 - [ ] 1.6 Folders for conversations
 - [x] 1.7 Keyboard shortcuts (new chat, focus input, search, stop) plus a help sheet
 - [ ] 1.8 LaTeX and Mermaid rendering (lazy-loaded)
-- [ ] 1.9 Voice dictation into the input (Web Speech API, hidden if unsupported)
+- [x] 1.9 Voice dictation into the input (Web Speech API, hidden if unsupported)
 - [ ] 1.10 Auto-generated conversation titles
 - [ ] 1.11 Stop and Continue generating
 
