@@ -14,9 +14,12 @@
   **guest mode** (no login, all state in `localStorage`) is always preserved
 - PWA-ready (manifest + service worker) with a Google Play Android TWA (AAB in `releases/`)
 
-No frontend framework. No frontend build step. What's in `public/` is what ships. All app
-logic is inlined in `public/index.html` (~3,500 lines). Only the **Worker** is bundled
-(by wrangler/esbuild).
+No frontend framework. No frontend build step. What's in `public/` is what ships. The
+frontend is `public/index.html` (HTML shell only), `public/css/app.css`, and classic
+(non-module) scripts in `public/js/`, loaded with `defer` in a fixed order from
+`index.html`. Core files come first (`models-and-state`, `storage-and-sync`, `chat-stream`,
+`render-and-markdown`), then `feat-*.js` feature files, then `ui-events.js` (init). Only
+the **Worker** is bundled (by wrangler/esbuild).
 
 ---
 
@@ -24,7 +27,7 @@ logic is inlined in `public/index.html` (~3,500 lines). Only the **Worker** is b
 
 | Layer | Technology |
 |---|---|
-| Frontend | Vanilla JS, HTML5, CSS (no framework, all inline in `index.html`) |
+| Frontend | Vanilla JS, HTML5, CSS (no framework; `public/css/app.css` + classic scripts in `public/js/`) |
 | Markdown rendering | `marked.js` (lazy-loaded from CDN on first message) |
 | Syntax highlighting | `prism.js` (local, `public/prism.js` + `public/prism.css`) |
 | Icons | Font Awesome 6.5 (CDN, loaded non-blocking) |
@@ -57,10 +60,16 @@ chat/
 │   ├── conversations.js       # /api/conversations/* CRUD + /api/sync/import + persist
 │   ├── db.js                  # ids, PBKDF2 hashing, session tokens, cookies, lookup
 │   └── crypto.test.js         # vitest units for hashing / tokens
-├── migrations/                # D1 SQL migrations (0001_init.sql, 0002_conversations.sql)
+├── migrations/                # D1 SQL migrations 0001-0008 (init, conversations, feedback,
+│                              #   attachments, shares, memories, projects, image_gen, research)
+├── tests/                     # vitest units for frontend pure logic (worker tests live in worker/)
+├── docs/                      # ROADMAP.md (all 22 items done) and docs/design/*.md notes
 ├── public/                    # Static frontend (served by Static Assets, verbatim)
-│   ├── index.html             # Single-page app shell + all inline CSS/JS + MODELS registry
-│   ├── styles.css             # Additional styles (referenced by index.html)
+│   ├── index.html             # Single-page app shell, script/style tags only (load order matters)
+│   ├── css/app.css            # All app styles (feature blocks are appended at the end)
+│   ├── js/                    # Classic scripts: core files + feat-*.js (see Frontend architecture)
+│   ├── share.html             # Public read-only share page, served at /s/<id>
+│   ├── styles.css             # Legacy styles
 │   ├── sw.js                  # Service worker (app-shell precache; never caches /api/*)
 │   ├── manifest.webmanifest   # PWA manifest
 │   ├── prism.js / prism.css   # Local syntax highlighting (long-cached)
@@ -236,7 +245,34 @@ a new origin must be added to the set.
 
 ## Frontend architecture
 
-All frontend logic lives inside `public/index.html` (inline `<script>` and `<style>`).
+Frontend logic lives in `public/js/*.js` (classic scripts sharing globals; inline `onclick`
+handlers in generated HTML call global functions, keep them global) and styles in
+`public/css/app.css`. Features, one file each, hooked into the core with tiny calls:
+
+| File | Feature |
+|---|---|
+| `feat-shortcuts` | keyboard shortcuts + help sheet |
+| `feat-search` | conversation search (replaces `renderConversationList`) |
+| `feat-folders` | conversation folders (local only) |
+| `feat-code-blocks` | code block header: language, copy, download; hook for artifacts/run |
+| `feat-artifacts` | side panel preview for html/svg/markdown in a sandboxed iframe |
+| `feat-code-exec` | Run button for JS and Python (Pyodide) in a sandbox, 10 s kill |
+| `feat-math-diagrams` | KaTeX and Mermaid, lazy-loaded from jsdelivr (pinned + SRI) |
+| `feat-edit-resend` | edit a sent message and resend |
+| `feat-versions` | response versions on regenerate (extra versions are local only) |
+| `feat-feedback`, `feat-continue` | thumbs up/down (`/api/feedback`), Continue after Stop/length |
+| `feat-auto-titles` | LLM titles via `purpose: 'title'` |
+| `feat-dictation`, `feat-voice-mode` | speech input; hands-free voice loop |
+| `feat-attachments` | image/file attachments (R2 + vision) |
+| `feat-memory` | saved memory (`/api/memories`) |
+| `feat-projects` | Projects with instructions + knowledge files |
+| `feat-share` | read-only share links (`/api/shares`, `/s/<id>`) |
+| `feat-web-search` | web search toggle, sources row (`X-Web-Sources` header) |
+| `feat-image-gen` | `/image` via Workers AI (`/api/images/generate`) |
+| `feat-deep-research` | `/research` (`/api/research`, SSE progress + cited report) |
+
+Design notes for the bigger ones are in `docs/design/`. The first line of the matching
+`worker/*.js` file documents its API.
 
 ### Key frontend behaviors
 
@@ -303,7 +339,22 @@ The PWA is packaged as an Android **TWA** (AAB) using PWA Builder or Bubblewrap.
 
 - No frontend TypeScript, no frontend build step — edits to `public/` go live as-is.
 - Only the **Worker** is bundled (wrangler/esbuild). Keep it dependency-free.
-- Main app logic is **inside `index.html`** (there is no separate frontend script file).
+- **Adding a frontend feature:** new `public/js/feat-<name>.js`, CSS appended to the end of
+  `public/css/app.css`, a `<script defer>` line in `index.html`, the file in the `sw.js`
+  precache list, and a bump of `CACHE_NAME` in `sw.js`. Script load order matters
+  (for example `feat-versions`, `feat-math-diagrams` and `feat-artifacts` must load
+  before `ui-events.js`/`feat-code-blocks.js` as they are today).
+- **Merging parallel branches:** when two branches both append to the end of `app.css`,
+  git conflicts and can drop a shared closing `}`. After every merge check
+  `count('{') == count('}')` in `app.css`, `node --check` every `public/js/*.js` and
+  `sw.js`, exactly one `const CACHE_NAME`, then run `npm test`.
+- **Release order:** apply remote D1 migrations first (`npx wrangler d1 migrations apply
+  projectmate-issues --remote`), then `npm run deploy`. The deploy copy is this repo, not
+  `~/deploy/chat`.
+- **Gateway limits:** the llm-gateway bot allows 20000 input characters per request, so
+  anything that injects text (web search, projects, deep research extracts) must stay under it.
+- **Search quality:** without a `BRAVE_API_KEY` secret, web search and deep research fall
+  back to DuckDuckGo HTML (unreliable from Workers) and Wikipedia (poor relevance).
 - Keep the frontend and backend `MODELS` alias registries in sync (`fast`, `smart`); never send provider model names to the gateway.
 - **D1:** shared multi-project DB — prefix **every** table and index with `chat_`; use
   `migrations_table: d1_migrations_chat`; prepared statements only; INTEGER for bool/time;
@@ -320,11 +371,9 @@ The PWA is packaged as an Android **TWA** (AAB) using PWA Builder or Bubblewrap.
 
 ## Roadmap (phased)
 
-1. ✅ **Phase 1** — Migrate Netlify → Cloudflare (byte-for-byte same app).
-2. **Phase 2** — Username/password accounts (D1 + PBKDF2 + session cookies).
-3. **Phase 3** — Server-side conversation sync (guest→account import).
-4. **Phase 4** — Image/file attachments for vision (R2).
-5. **Phase 5** — ChatGPT-quality polish (LLM titles, search, share links).
+All phases are done: Cloudflare migration, accounts, server sync, attachments, and the
+ChatGPT/Claude/Gemini parity roadmap in `docs/ROADMAP.md` (22 items, all ticked). New work
+goes into new roadmap items; keep the one-file-per-feature pattern.
 
 ## Areas to improve
 
