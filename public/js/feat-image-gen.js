@@ -213,6 +213,23 @@
     inputContainer.insertBefore(trigger, inputContainer.querySelector('#send-button') || wrapper);
   }
 
+  // Narrow screens: the composer row is crowded (paperclip + image trigger sit
+  // inside the textarea's left padding), so use a shorter placeholder that
+  // stays on one line. Restored when the viewport widens.
+  const narrowQuery = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 480px)') : null;
+  const origPlaceholder = inputEl.placeholder;
+  function syncPlaceholder() {
+    const next = narrowQuery && narrowQuery.matches ? 'Message…' : origPlaceholder;
+    if (inputEl.placeholder !== next) inputEl.placeholder = next;
+  }
+  if (narrowQuery) {
+    syncPlaceholder();
+    if (typeof narrowQuery.addEventListener === 'function') {
+      narrowQuery.addEventListener('change', syncPlaceholder);
+    }
+  }
+
   // --- notices (guest / validation / errors) -------------------------------
   function clearNotices() {
     box.querySelectorAll('.image-gen-notice-bubble').forEach((el) => el.remove());

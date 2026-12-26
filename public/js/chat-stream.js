@@ -7,6 +7,7 @@
       stopButton.style.display = loading ? '' : 'none';
       if (inputContainer) inputContainer.classList.toggle('sending', loading);
       document.body.classList.toggle('chat-loading', loading);
+      if (!loading && window.FeatVoiceMode && window.FeatVoiceMode.onReplyDone) window.FeatVoiceMode.onReplyDone();
       if (loading) {
         sendButton.setAttribute('aria-busy', 'true');
       } else {

@@ -37,5 +37,5 @@ https://chat.uft1.com. Update this file in the same commit.
 - [ ] 3.1 Artifacts / Canvas side panel
 - [ ] 3.2 Sandboxed code execution
 - [ ] 3.3 Image generation
-- [ ] 3.4 Voice mode
+- [x] 3.4 Voice mode
 - [ ] 3.5 Deep research
