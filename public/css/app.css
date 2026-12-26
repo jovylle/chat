@@ -1691,4 +1691,110 @@
     @keyframes searchTargetFlash {
       0%, 35% { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.85); }
       100% { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0); }
+    /* --- Code block header (public/js/feat-code-blocks.js) --------------- */
+    .code-block {
+      margin: 12px 0;
+      max-width: 100%;
+      border: 1px solid #2a3650;
+      border-radius: 8px;
+      background: #0f172a;
+      overflow: hidden;
+    }
+
+    .code-block-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px 6px 12px;
+      background: #172033;
+      border-bottom: 1px solid #2a3650;
+      color: #cbd5e1;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 12px;
+      line-height: 1.4;
+      user-select: none;
+    }
+
+    .code-block-lang {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      font-size: 11px;
+      letter-spacing: 0.03em;
+      text-transform: lowercase;
+      color: #cbd5e1;
+    }
+
+    .code-block-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .code-block-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 26px;
+      padding: 4px 10px;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      background: rgba(148, 163, 184, 0.12);
+      color: #cbd5e1;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .code-block-btn:hover {
+      background: rgba(148, 163, 184, 0.26);
+      border-color: #475569;
+      color: #ffffff;
+    }
+
+    .code-block-btn:active {
+      transform: translateY(1px);
+    }
+
+    .code-block-btn:focus-visible {
+      outline: 2px solid #60a5fa;
+      outline-offset: 1px;
+    }
+
+    .code-block-copy.copied {
+      color: #34d399;
+      border-color: #34d399;
+    }
+
+    /* The wrapper owns the frame; the <pre> just scrolls its code. */
+    .ai-message .code-block pre,
+    html[data-theme="light"] .ai-message .code-block pre {
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      max-width: 100%;
+    }
+
+    html[data-theme="light"] .code-block {
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18);
+    }
+
+    @media (max-width: 480px) {
+      .code-block-header {
+        padding: 5px 6px 5px 10px;
+      }
+
+      .code-block-btn {
+        min-height: 30px;
+        padding: 4px 8px;
+      }
     }
