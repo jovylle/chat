@@ -281,6 +281,7 @@
     }
 
     function installCodeCopyButtons(container = document) {
+      if (window.CodeBlocks) return; // feat-code-blocks.js adds the code-block header instead
       container.querySelectorAll('pre').forEach(pre => {
         if (pre.dataset.hasCopyBtn) return;
         const btn = document.createElement('button');
