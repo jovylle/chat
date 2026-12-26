@@ -1803,6 +1803,146 @@
       }
     }
 
+    /* --- Edit & resend a user message (item 1.1) ---------------------------- */
+    .user-message .edit-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .user-message .edit-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.34);
+    }
+
+    .message.user-message.editing {
+      align-self: stretch;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      padding: 14px 16px;
+      text-align: left;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+
+    .user-message-inner.editing {
+      display: block;
+    }
+
+    .edit-message-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .user-message.editing .edit-message-textarea {
+      display: block;
+      width: 100%;
+      min-height: 72px;
+      max-height: 260px;
+      box-sizing: border-box;
+      padding: 12px 14px;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: var(--font-base);
+      line-height: 1.5;
+      text-align: left;
+      resize: vertical;
+    }
+
+    .user-message.editing .edit-message-textarea:focus {
+      outline: 2px solid var(--accent-color);
+      outline-offset: 1px;
+    }
+
+    .edit-message-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .edit-message-hint {
+      margin-right: auto;
+      font-size: var(--font-xs);
+      color: var(--text-muted);
+    }
+
+    .edit-message-buttons {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .edit-cancel-btn,
+    .edit-save-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+      font-family: inherit;
+      font-size: var(--font-sm);
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    .edit-cancel-btn {
+      background: transparent;
+      color: var(--text-primary);
+    }
+
+    .edit-cancel-btn:hover {
+      background: var(--bg-primary);
+    }
+
+    .edit-save-btn {
+      border-color: transparent;
+      background: var(--text-primary);
+      color: var(--bg-primary);
+    }
+
+    .edit-save-btn:hover:not(:disabled) {
+      opacity: 0.88;
+    }
+
+    .edit-save-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .edit-cancel-btn:focus-visible,
+    .edit-save-btn:focus-visible,
+    .user-message .edit-btn:focus-visible {
+      outline: 2px solid #60a5fa;
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 480px) {
+      .message.user-message.editing {
+        padding: 12px;
+      }
+
+      .edit-message-hint {
+        display: none;
+      }
+
+      .edit-message-buttons {
+        width: 100%;
+        justify-content: flex-end;
+      }
+    }
+
     /* Voice dictation (feat-dictation.js) */
     .input-container .input-wrapper {
       min-width: 0;

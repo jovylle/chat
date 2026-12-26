@@ -24,7 +24,7 @@
       };
     }
 
-    async function doFetch(userMessage, loadingMessageId) {
+    async function doFetch(userMessage, loadingMessageId, editIndex = null) {
       currentAbortController = new AbortController();
       const history = getActiveConversationHistory();
 
@@ -35,7 +35,9 @@
         systemPrompt: apiConfig.systemPrompt,
         // Logged-in users: the Worker persists this turn to the conversation.
         // Ignored server-side for guests (no persist hook).
-        conversationId: activeConversationId
+        conversationId: activeConversationId,
+        // Edited message: the Worker truncates the saved thread at this index first.
+        ...(Number.isInteger(editIndex) && editIndex >= 0 ? { editIndex } : {})
       };
 
       try {
