@@ -48,7 +48,7 @@ function codePoint(n) {
   try { return String.fromCodePoint(n); } catch { return ''; }
 }
 
-function decodeEntities(text) {
+export function decodeEntities(text) {
   return String(text || '')
     .replace(/&#x([0-9a-f]+);/gi, (_, h) => codePoint(parseInt(h, 16)))
     .replace(/&#(\d+);/g, (_, d) => codePoint(parseInt(d, 10)))

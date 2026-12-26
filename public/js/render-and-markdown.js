@@ -1,5 +1,6 @@
     async function sendMessageHandler() {
       stopSpeech();
+      if (window.FeatDeepResearch && window.FeatDeepResearch.tryHandleSend()) return;
 
       const userMessage = userInput.value.trim();
       if (userMessage.length > MAX_CHARS) {

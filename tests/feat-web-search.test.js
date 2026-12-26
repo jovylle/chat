@@ -121,6 +121,32 @@ describe('applyMeta', () => {
   });
 });
 
+describe('research messages can store/display up to 12 sources', () => {
+  const twelve = Array.from({ length: 12 }, (_, i) => ({ title: 'S' + i, url: 'https://s' + i + '.example/' }));
+
+  it('default stays capped at 5; an explicit max (clamped to 12) keeps 12', () => {
+    expect(sanitizeSources(twelve)).toHaveLength(5);
+    expect(sanitizeSources(twelve, 12)).toHaveLength(12);
+    expect(sanitizeSources(twelve, 99)).toHaveLength(12);
+  });
+
+  it('applyMeta honours meta.maxSources', () => {
+    const msg = { role: 'assistant', content: 'report' };
+    applyMeta(msg, { sources: twelve, maxSources: 12 });
+    expect(msg.sources).toHaveLength(12);
+    const web = { role: 'assistant', content: 'reply' };
+    applyMeta(web, { sources: twelve });
+    expect(web.sources).toHaveLength(5);
+  });
+
+  it('mergeSyncedMessages re-attaches up to 12 local sources after pullAll', () => {
+    const local = { messages: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', sources: twelve }] };
+    const server = [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a' }];
+    mergeSyncedMessages(local, server);
+    expect(server[1].sources).toHaveLength(12);
+  });
+});
+
 describe('mergeSyncedMessages', () => {
   const local = {
     messages: [

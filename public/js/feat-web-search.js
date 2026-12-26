@@ -10,6 +10,9 @@
   const STORAGE_KEY = 'quickgpt_web_search_enabled';
   const HEADER_NAME = 'X-Web-Sources';
   const MAX_SOURCES = 5;
+  // Stored message sources can go up to 12 (Deep research replies); web search
+  // itself stays capped at MAX_SOURCES.
+  const MESSAGE_SOURCES_MAX = 12;
   const MAX_TITLE_CHARS = 120;
 
   function normalizeHttpUrl(raw) {
@@ -34,9 +37,11 @@
   }
 
   // Accepts stored/decoded sources: keeps http/https only, dedupes by URL,
-  // caps at 5 items and 120 chars per title.
-  function sanitizeSources(list) {
+  // caps at `max` items (default 5, at most 12) and 120 chars per title.
+  function sanitizeSources(list, max = MAX_SOURCES) {
     if (!Array.isArray(list)) return [];
+    const n = Number(max);
+    const limit = Number.isFinite(n) ? Math.max(1, Math.min(MESSAGE_SOURCES_MAX, Math.floor(n))) : MAX_SOURCES;
     const out = [];
     const seen = new Set();
     for (const item of list) {
@@ -48,7 +53,7 @@
         : '';
       seen.add(url);
       out.push({ title: title || domainOf(url) || url, url });
-      if (out.length >= MAX_SOURCES) break;
+      if (out.length >= limit) break;
     }
     return out;
   }
@@ -74,7 +79,8 @@
   // Store sources on the saved assistant message (meta.sources), clearing old ones.
   function applyMeta(msg, meta) {
     if (!msg) return msg;
-    const sources = meta && Array.isArray(meta.sources) ? sanitizeSources(meta.sources) : [];
+    const limit = meta && Number.isInteger(meta.maxSources) ? meta.maxSources : MAX_SOURCES;
+    const sources = meta && Array.isArray(meta.sources) ? sanitizeSources(meta.sources, limit) : [];
     if (sources.length) msg.sources = sources;
     else delete msg.sources;
     return msg;
@@ -91,7 +97,7 @@
       if (l && s && l.role === 'assistant' && s.role === 'assistant' &&
           typeof l.content === 'string' && l.content === s.content &&
           Array.isArray(l.sources) && l.sources.length) {
-        s.sources = sanitizeSources(l.sources);
+        s.sources = sanitizeSources(l.sources, MESSAGE_SOURCES_MAX);
       }
     }
     return serverMessages;
@@ -101,6 +107,7 @@
     STORAGE_KEY,
     HEADER_NAME,
     MAX_SOURCES,
+    MESSAGE_SOURCES_MAX,
     MAX_TITLE_CHARS,
     sanitizeSources,
     decodeSourcesHeader,
@@ -182,7 +189,7 @@
     const old = wrap.querySelector('.web-sources');
     if (old) old.remove();
     const msg = aiMsgEl._msg;
-    const sources = msg && Array.isArray(msg.sources) ? sanitizeSources(msg.sources) : [];
+    const sources = msg && Array.isArray(msg.sources) ? sanitizeSources(msg.sources, MESSAGE_SOURCES_MAX) : [];
     if (!sources.length) return;
 
     const row = document.createElement('div');

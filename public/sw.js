@@ -24,6 +24,7 @@ const ASSETS_TO_CACHE = [
   '/js/feat-dictation.js',
   '/js/feat-attachments.js',
   '/js/feat-web-search.js',
+  '/js/feat-deep-research.js',
   '/js/feat-share.js',
   '/js/feat-voice-mode.js',
   '/styles.css',

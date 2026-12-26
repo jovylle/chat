@@ -15,6 +15,7 @@ import { handleConversations, persistChatTurn } from './conversations.js';
 import { handleFeedback } from './feedback.js';
 import { handleMemories } from './memory.js';
 import { handleProjects } from './projects.js';
+import { handleResearch } from './research.js';
 import { handleShares } from './share.js';
 import { getSessionUser } from './db.js';
 
@@ -81,6 +82,10 @@ export default {
         ? (data) => persistChatTurn(env, user.id, data)
         : null;
       return withCors(request, await handleChat(request, env, ctx, persist, user));
+    }
+
+    if (pathname === '/api/research') {
+      return withCors(request, await handleResearch(request, env, ctx));
     }
 
     if (pathname.startsWith('/api/auth/')) {
