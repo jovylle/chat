@@ -132,8 +132,12 @@
           }
         }
 
+        // Voice mode stops dictation before it listens; expose abort for it.
+        globalThis.Dictation.stop = () => { if (session) { const s = session; endSession(s, false); try { s.rec.abort(); } catch (err) {} } };
+
         function startDictation() {
           if (session) return;
+          if (window.FeatVoiceMode && window.FeatVoiceMode.isActive && window.FeatVoiceMode.isActive()) window.FeatVoiceMode.end();
           const Ctor = getCtor();
           if (typeof Ctor !== 'function') return;
           const rec = new Ctor();
