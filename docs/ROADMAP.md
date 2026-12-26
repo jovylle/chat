@@ -34,7 +34,7 @@ https://chat.uft1.com. Update this file in the same commit.
 - [x] 2.5 Read-only share links
 
 ## Batch 3: larger features (design first)
-- [ ] 3.1 Artifacts / Canvas side panel
+- [x] 3.1 Artifacts / Canvas side panel
 - [ ] 3.2 Sandboxed code execution
 - [ ] 3.3 Image generation
 - [x] 3.4 Voice mode
