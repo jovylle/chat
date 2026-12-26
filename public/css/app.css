@@ -1572,3 +1572,54 @@
         font-size: 16px;
       }
     }
+
+    /* Conversation search (feat-search.js) */
+    .conversation-search input:focus {
+      outline: 2px solid var(--accent-color);
+      outline-offset: 1px;
+      border-color: var(--accent-color);
+    }
+
+    .conversation-snippet {
+      font-size: var(--font-xs);
+      line-height: 1.45;
+      color: var(--text-muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    .conversation-item.active .conversation-snippet {
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .search-hit {
+      background: rgba(250, 204, 21, 0.32);
+      color: inherit;
+      border-radius: 2px;
+      padding: 0 1px;
+      font-weight: 600;
+    }
+
+    .conversation-item.active .search-hit {
+      background: rgba(255, 255, 255, 0.28);
+      color: #fff;
+    }
+
+    .conversation-empty {
+      padding: 18px 10px;
+      text-align: center;
+      font-size: var(--font-xs);
+      color: var(--text-muted);
+    }
+
+    .message.search-target-flash {
+      animation: searchTargetFlash 1.6s ease-out;
+    }
+
+    @keyframes searchTargetFlash {
+      0%, 35% { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.85); }
+      100% { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0); }
+    }

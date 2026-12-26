@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chat-assistant-box-shell-v7';
+const CACHE_NAME = 'chat-assistant-box-shell-v8';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -8,6 +8,7 @@ const ASSETS_TO_CACHE = [
   '/js/chat-stream.js',
   '/js/render-and-markdown.js',
   '/js/ui-events.js',
+  '/js/feat-search.js',
   '/styles.css',
   '/prism.css',
   '/prism.js',
