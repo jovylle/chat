@@ -403,7 +403,7 @@
       });
     }
 
-    function updateActiveConversation(userMessage, aiMessage) {
+    function updateActiveConversation(userMessage, aiMessage, meta) {
       if (!activeConversationId) return;
       
       const convo = conversations[activeConversationId];
@@ -414,7 +414,7 @@
       }
       
       // Add messages (a regenerated turn is committed as a version instead)
-      const regenerated = window.FeatVersions && window.FeatVersions.commitRegen(activeConversationId, aiMessage);
+      const regenerated = window.FeatVersions && window.FeatVersions.commitRegen(activeConversationId, aiMessage, meta);
       if (!regenerated) {
         if (userMessage) {
           const userEntry = { role: 'user', content: userMessage };
@@ -422,7 +422,9 @@
           convo.messages.push(userEntry);
         }
         if (aiMessage) {
-          convo.messages.push({ role: 'assistant', content: aiMessage });
+          const assistantMsg = { role: 'assistant', content: aiMessage };
+          if (meta && window.FeatContinue) window.FeatContinue.applyMeta(assistantMsg, meta);
+          convo.messages.push(assistantMsg);
         }
         if (window.FeatVersions) window.FeatVersions.onTurnSaved(activeConversationId);
       }

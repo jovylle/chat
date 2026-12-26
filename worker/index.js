@@ -12,6 +12,7 @@ import { handleChat, handleModels, corsHeaders } from './chat.js';
 import { handleAuth } from './auth.js';
 import { handleAttachments } from './attachments.js';
 import { handleConversations, persistChatTurn } from './conversations.js';
+import { handleFeedback } from './feedback.js';
 import { getSessionUser } from './db.js';
 
 // Browser origins allowed to read /api/* responses. Same-origin app, staging
@@ -83,6 +84,10 @@ export default {
 
     if (pathname === '/api/attachments' || pathname.startsWith('/api/attachments/')) {
       return withCors(request, await handleAttachments(request, env, pathname));
+    }
+
+    if (pathname === '/api/feedback' && request.method === 'POST') {
+      return withCors(request, await handleFeedback(request, env));
     }
 
     return withCors(request, notFound());

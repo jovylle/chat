@@ -67,6 +67,17 @@
     return true;
   }
 
+  // Replace the active version's text in place (used by Continue generating:
+  // the appended text stays in the same message / version, not a new one).
+  function replaceActiveContent(msg, content) {
+    if (!msg || typeof content !== 'string') return false;
+    if (Array.isArray(msg.versions) && msg.versions.length) {
+      msg.versions[activeVersion(msg)] = content;
+    }
+    msg.content = content;
+    return true;
+  }
+
   // Request history for /api/chat: only role + content (never `versions`).
   function historyPayload(messages) {
     return (Array.isArray(messages) ? messages : []).map((m) => ({ role: m.role, content: m.content }));
@@ -119,6 +130,7 @@
     versionCount,
     activeVersion,
     activeContent,
+    replaceActiveContent,
     addVersion,
     setActiveVersion,
     historyPayload,
@@ -171,6 +183,12 @@
     return wrap;
   }
 
+  // Let feature scripts (feedback thumbs, Continue) decorate the same footer.
+  function syncExtras(aiMsgEl) {
+    if (window.FeatFeedback && window.FeatFeedback.sync) window.FeatFeedback.sync(aiMsgEl);
+    if (window.FeatContinue && window.FeatContinue.sync) window.FeatContinue.sync(aiMsgEl);
+  }
+
   // Attach a stored assistant message to its DOM bubble and show the switcher
   // when the message has more than one version.
   function decorate(aiMsgEl, msg) {
@@ -178,11 +196,14 @@
     if (msg) aiMsgEl._msg = msg;
     else msg = aiMsgEl._msg;
     const actions = aiMsgEl.querySelector('.ai-message-actions');
-    if (!actions) return;
-    const existing = actions.querySelector('.version-switcher');
-    if (existing) existing.remove();
-    if (!msg || getVersions(msg).length < 2) return;
-    actions.insertBefore(buildSwitcher(msg), actions.firstChild);
+    if (actions) {
+      const existing = actions.querySelector('.version-switcher');
+      if (existing) existing.remove();
+      if (msg && getVersions(msg).length >= 2) {
+        actions.insertBefore(buildSwitcher(msg), actions.firstChild);
+      }
+    }
+    syncExtras(aiMsgEl);
   }
 
   async function renderActiveVersion(aiMsgEl, msg) {
@@ -210,7 +231,7 @@
   // Called from updateActiveConversation after a reply is saved. A pending
   // regenerate turns the reply into a new version of its existing turn instead
   // of appending a new user/assistant pair. Returns true when consumed.
-  function commitRegen(convoId, content) {
+  function commitRegen(convoId, content, meta) {
     const p = pendingRegen;
     if (!p || p.convoId !== convoId || typeof content !== 'string' || !content) return false;
     pendingRegen = null;
@@ -219,6 +240,7 @@
     const idx = convo.messages.indexOf(p.msg);
     if (idx < 0) return false;
     addVersion(p.msg, content);
+    if (meta && window.FeatContinue) window.FeatContinue.applyMeta(p.msg, meta);
     // Regenerating an earlier reply drops the later turns (and their versions),
     // matching the server's editIndex truncation.
     if (convo.messages.length > idx + 1) convo.messages.length = idx + 1;
@@ -242,6 +264,7 @@
     const bubble = chatBox.lastElementChild;
     if (bubble && bubble.classList && bubble.classList.contains('ai-message')) {
       bubble._msg = last;
+      syncExtras(bubble);
     }
   }
 

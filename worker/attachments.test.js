@@ -62,7 +62,7 @@ async function setup({ withR2 = true } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8'));
   db.exec(readFileSync(new URL('../migrations/0002_conversations.sql', import.meta.url), 'utf8'));
-  db.exec(readFileSync(new URL('../migrations/0003_attachments.sql', import.meta.url), 'utf8'));
+  db.exec(readFileSync(new URL('../migrations/0004_attachments.sql', import.meta.url), 'utf8'));
   const insertUser = db.prepare(
     'INSERT INTO chat_users (id, username, password_hash, password_salt, email, created_at) VALUES (?, ?, ?, ?, ?, ?)'
   );

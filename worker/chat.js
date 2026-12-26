@@ -135,7 +135,7 @@ export function handleModels() {
   });
 }
 
-function recordUsage(ctx, persist, { selectedModel, provider, inChars, assistantText, userMessage, conversationId, editIndex }) {
+function recordUsage(ctx, persist, { selectedModel, provider, inChars, assistantText, userMessage, conversationId, editIndex, appendIndex }) {
   if (!ctx) return;
   ctx.waitUntil(
     Promise.resolve()
@@ -152,6 +152,7 @@ function recordUsage(ctx, persist, { selectedModel, provider, inChars, assistant
             assistantText,
             conversationId,
             editIndex,
+            appendIndex,
           });
         }
         return null;
@@ -178,6 +179,8 @@ export async function handleChat(req, env, ctx, persist) {
   const persistTurn = isTitleRequest ? null : persist;
   // Edited message: persisted thread is truncated at this index before the new turn.
   const editIndex = Number.isInteger(body.editIndex) && body.editIndex >= 0 ? body.editIndex : null;
+  // Continued reply: the saved assistant message at this index gets the new text appended.
+  const appendIndex = Number.isInteger(body.appendIndex) && body.appendIndex >= 0 ? body.appendIndex : null;
 
   // Message: a non-empty string, or OpenAI-style content parts (text/image_url).
   if (typeof message === 'string') {
@@ -306,7 +309,7 @@ export async function handleChat(req, env, ctx, persist) {
       assistantText = data?.choices?.[0]?.message?.content || '';
     } catch { /* pass the raw body through */ }
     recordUsage(ctx, persistTurn, {
-      selectedModel, provider, inChars: totalChars, assistantText, userMessage: userMessageText, conversationId, editIndex,
+      selectedModel, provider, inChars: totalChars, assistantText, userMessage: userMessageText, conversationId, editIndex, appendIndex,
     });
     if (!stream) {
       return new Response(raw, {
@@ -357,6 +360,7 @@ export async function handleChat(req, env, ctx, persist) {
               assistantText,
               conversationId,
               editIndex,
+              appendIndex,
             });
           }
           return null;
