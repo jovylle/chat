@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html id="thehtml">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Shared conversation - Chat Assistant Box</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Read-only snapshot of a conversation shared from Chat Assistant Box">
+  <meta name="theme-color" content="#0f0f0f" id="meta-theme-color">
+  <link rel="icon" href="/chat-assistant-box-icon.png" sizes="512x512" type="image/png">
+  <link rel="apple-touch-icon" href="/chat-assistant-box-icon.png">
+  <script>
+    // Lazy load marked.js (same CDN loader pattern as index.html).
+    let markedLoaded = false;
+    function loadMarked() {
+      if (markedLoaded) return Promise.resolve();
+      return new Promise((resolve) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/marked/marked.min.js';
+        script.onload = () => {
+          markedLoaded = true;
+          marked.setOptions({ breaks: true, gfm: true, sanitize: false });
+          resolve();
+        };
+        script.onerror = () => resolve();
+        document.head.appendChild(script);
+      });
+    }
+  </script>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+
+<body class="share-page-body">
+  <header class="share-topbar">
+    <a class="share-brand" href="https://chat.uft1.com/">Chat Assistant Box</a>
+    <div class="share-topbar-actions">
+      <button type="button" class="share-theme-btn" id="share-theme-toggle" aria-label="Toggle light/dark">Light mode</button>
+      <a class="share-continue-btn" href="https://chat.uft1.com/">Continue in chat</a>
+    </div>
+  </header>
+  <main class="share-page" id="share-root" aria-live="polite">
+    <p class="share-loading">Loading shared conversation…</p>
+  </main>
+  <noscript><p class="share-page">JavaScript is required to view this shared conversation.</p></noscript>
+  <script>
+    (function () {
+      'use strict';
+      const THEME_KEY = 'quickgpt_theme';
+      const CONTINUE_URL = 'https://chat.uft1.com/';
+      const root = document.getElementById('share-root');
+      const html = document.documentElement;
+      const themeBtn = document.getElementById('share-theme-toggle');
+      const metaTheme = document.getElementById('meta-theme-color');
+
+      function applyTheme(theme) {
+        const t = theme === 'light' ? 'light' : 'dark';
+        if (t === 'light') html.setAttribute('data-theme', 'light'); else html.removeAttribute('data-theme');
+        if (metaTheme) metaTheme.setAttribute('content', t === 'light' ? '#f5f5f5' : '#0f0f0f');
+        if (themeBtn) themeBtn.textContent = t === 'light' ? 'Dark mode' : 'Light mode';
+        try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+      }
+      let initialTheme = 'dark';
+      try { initialTheme = localStorage.getItem(THEME_KEY) || 'dark'; } catch (e) {}
+      applyTheme(initialTheme);
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          applyTheme(html.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+        });
+      }
+
+      function escapeHtml(text) {
+        return String(text).replace(/[&<>"']/g, (ch) => (
+          { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+        ));
+      }
+
+      // Snapshots are public input: strip active content from rendered markdown.
+      function sanitizeHtml(dirty) {
+        const tpl = document.createElement('template');
+        tpl.innerHTML = dirty;
+        const content = tpl.content;
+        content.querySelectorAll('script,style,iframe,object,embed,form,input,button,textarea,select,link,meta,base,svg,math').forEach((n) => n.remove());
+        content.querySelectorAll('*').forEach((el) => {
+          for (const attr of Array.from(el.attributes)) {
+            const name = attr.name.toLowerCase();
+            const val = (attr.value || '').trim();
+            if (name.startsWith('on') || name === 'style' || name === 'srcdoc' || name === 'formaction') {
+              el.removeAttribute(attr.name);
+            } else if ((name === 'href' || name === 'src' || name === 'xlink:href') && /^(javascript|data|vbscript):/i.test(val)) {
+              el.removeAttribute(attr.name);
+            }
+          }
+          if (el.tagName === 'A' && el.hasAttribute('href')) {
+            el.setAttribute('target', '_blank');
+            el.setAttribute('rel', 'noopener noreferrer nofollow');
+          }
+        });
+        return tpl.innerHTML;
+      }
+
+      async function renderMarkdown(text) {
+        if (typeof marked === 'undefined') await loadMarked();
+        if (typeof marked !== 'undefined') {
+          try { return sanitizeHtml(marked.parse(String(text || ''))); } catch (e) {}
+        }
+        return '<p>' + escapeHtml(text).replace(/\n/g, '<br>') + '</p>';
+      }
+
+      function formatDate(ts) {
+        if (typeof ts !== 'number' || !isFinite(ts)) return '';
+        try {
+          return new Date(ts).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function makeContinueLink(label) {
+        const a = document.createElement('a');
+        a.className = 'share-continue-btn';
+        a.href = CONTINUE_URL;
+        a.textContent = label;
+        return a;
+      }
+
+      function showUnavailable(title, message) {
+        document.title = title + ' - Chat Assistant Box';
+        root.innerHTML = '';
+        const box = document.createElement('div');
+        box.className = 'share-unavailable';
+        const h1 = document.createElement('h1');
+        h1.textContent = title;
+        const p = document.createElement('p');
+        p.textContent = message;
+        box.append(h1, p, makeContinueLink('Continue in chat'));
+        root.appendChild(box);
+      }
+
+      async function renderSnapshot(data) {
+        const messages = Array.isArray(data.messages) ? data.messages : [];
+        const title = data.title || 'Shared conversation';
+        document.title = title + ' - Chat Assistant Box';
+
+        const header = document.createElement('div');
+        header.className = 'share-header';
+        const h1 = document.createElement('h1');
+        h1.className = 'share-title';
+        h1.textContent = title;
+        const meta = document.createElement('p');
+        meta.className = 'share-meta';
+        const bits = [];
+        if (data.model) bits.push(data.model);
+        if (formatDate(data.createdAt)) bits.push('Shared ' + formatDate(data.createdAt));
+        bits.push(messages.length + (messages.length === 1 ? ' message' : ' messages'));
+        bits.push('Read-only snapshot');
+        meta.textContent = bits.join(' · ');
+        header.append(h1, meta);
+
+        const list = document.createElement('div');
+        list.className = 'share-messages';
+        for (const msg of messages) {
+          if (!msg || typeof msg.content !== 'string') continue;
+          const el = document.createElement('div');
+          if (msg.role === 'user') {
+            el.className = 'message user-message';
+            const inner = document.createElement('div');
+            inner.className = 'user-message-inner';
+            const text = document.createElement('span');
+            text.className = 'user-message-text';
+            text.textContent = msg.content;
+            inner.appendChild(text);
+            el.appendChild(inner);
+          } else {
+            el.className = 'message ai-message';
+            const body = document.createElement('div');
+            body.className = 'ai-message-content';
+            body.innerHTML = await renderMarkdown(msg.content);
+            el.appendChild(body);
+          }
+          list.appendChild(el);
+        }
+
+        root.innerHTML = '';
+        root.append(header, list);
+        const footer = document.createElement('div');
+        footer.className = 'share-footer';
+        footer.appendChild(makeContinueLink('Continue in Chat Assistant Box'));
+        root.appendChild(footer);
+      }
+
+      async function init() {
+        const m = location.pathname.match(/^\/s\/([A-Za-z0-9_-]{1,64})\/?$/);
+        if (!m) {
+          showUnavailable('Share link missing', 'This address does not contain a shared conversation.');
+          return;
+        }
+        let res;
+        try {
+          res = await fetch('/api/shares/' + encodeURIComponent(m[1]), { headers: { Accept: 'application/json' } });
+        } catch (e) {
+          showUnavailable('Could not load', 'Check your connection and try again.');
+          return;
+        }
+        if (!res.ok) {
+          showUnavailable('Link not available', 'This shared conversation was removed or the owner stopped sharing it.');
+          return;
+        }
+        let data;
+        try { data = await res.json(); } catch (e) {
+          showUnavailable('Link not available', 'This shared conversation was removed or the owner stopped sharing it.');
+          return;
+        }
+        await renderSnapshot(data);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+
+</html>
