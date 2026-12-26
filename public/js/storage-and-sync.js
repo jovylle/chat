@@ -219,7 +219,7 @@
         if (msg.role === 'user') {
           addUserMessage(msg.content, false);
         } else if (msg.role === 'assistant') {
-          await addAIMessage(msg.content, false);
+          await addAIMessage(msg.content, false, msg);
         }
       }
       
@@ -407,12 +407,16 @@
         convo.title = generateTitle(userMessage);
       }
       
-      // Add messages
-      if (userMessage) {
-        convo.messages.push({ role: 'user', content: userMessage });
-      }
-      if (aiMessage) {
-        convo.messages.push({ role: 'assistant', content: aiMessage });
+      // Add messages (a regenerated turn is committed as a version instead)
+      const regenerated = window.FeatVersions && window.FeatVersions.commitRegen(activeConversationId, aiMessage);
+      if (!regenerated) {
+        if (userMessage) {
+          convo.messages.push({ role: 'user', content: userMessage });
+        }
+        if (aiMessage) {
+          convo.messages.push({ role: 'assistant', content: aiMessage });
+        }
+        if (window.FeatVersions) window.FeatVersions.onTurnSaved(activeConversationId);
       }
       
       // Update token count
@@ -554,10 +558,12 @@
           const full = await api('GET', '/api/conversations/' + encodeURIComponent(meta.id));
           if (full.ok && full.data.conversation) {
             const c = full.data.conversation;
+            const messages = c.messages || [];
+            if (window.FeatVersions) window.FeatVersions.mergeSyncedMessages(conversations[c.id], messages);
             conversations[c.id] = {
               id: c.id,
               title: c.title || 'New Chat',
-              messages: c.messages || [],
+              messages: messages,
               created: c.created,
               updated: c.updated,
               tokenCount: c.tokenCount || 0,
