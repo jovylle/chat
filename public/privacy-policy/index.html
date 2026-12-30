@@ -70,62 +70,51 @@
 <body>
   <main>
     <h1>Privacy Policy</h1>
-    <p>Effective date: February 9, 2026.</p>
+    <p>Effective date: December 17, 2026.</p>
     <p>
-      Chat Assistant Box is a Progressive Web App that runs entirely in your browser with a
-      small Netlify-powered API proxy. This page explains how we handle the information collected
-      while you use the app or the Play Store release.
+      Chat Assistant Box is a Progressive Web App backed by a small Cloudflare Worker API. This
+      page explains how we handle the information collected while you use the app or the Play
+      Store release.
     </p>
 
     <section>
       <h2>Information we collect</h2>
       <p>
         The messages you type and the AI responses displayed on-screen are kept in your browser’s
-        <em>localStorage</em>; we do not send or retain conversation history anywhere else permanently.
-        When you send a message using the default experience, the Netlify function at <code>/.netlify/functions/chat</code>
-        receives the request body (message, optional history, model, system prompt) and relays it to your selected AI provider.
-        The proxy briefly holds the payload to generate a response and then discards it. Exception logs may be kept
-        for debugging, but we do not use them for profiling or advertising. If you enable “Use Your Own API Key,” the
-        browser sends the same payload directly to your chosen provider so our proxy never sees your key.
-      </p>
-    </section>
-
-    <section>
-      <h2>Custom API keys</h2>
-      <p>
-        If you enable “Use Your Own API Key,” the key is saved only inside your browser and is used to call your chosen
-        provider directly via its public REST endpoint. The Netlify proxy is bypassed entirely in this mode,
-        so we never receive or log the custom key; clearing the app data removes it immediately. Switch the toggle
-        off or clear data anytime you want to stop using a particular key.
+        <em>localStorage</em>. When you send a message, our Cloudflare Worker receives the request body
+        (message, optional history, model alias, system prompt) and sends the chat text to our
+        <strong>llm-gateway</strong> to generate a reply. The Worker briefly holds the payload to stream the
+        response and then discards it. Exception logs may be kept for debugging, but we do not use them for
+        profiling or advertising. If you create an account, your conversations are also synced to our Cloudflare D1
+        database so they are available across devices.
       </p>
     </section>
 
     <section>
       <h2>Third-party services</h2>
       <p>
-        The chat backend relies on OpenAI-compatible AI providers (OpenAI, Google Gemini, DeepSeek, Qwen, GLM) to
-        generate responses. Hosting and the serverless function are provided by Netlify, which may log traffic for
-        operational purposes. Static assets load from CDNs (Font Awesome, Prism.js, etc.) to keep the UI lightweight.
-        We only share your requests with the provider you’ve chosen, via its official API.
+        The llm-gateway may use Google Gemini, Groq, Cloudflare Workers AI, and OpenRouter free models to
+        generate responses, so chat text you submit is processed by those providers through the gateway. Hosting
+        and the Worker API are provided by Cloudflare, which may log traffic for operational purposes. Static assets
+        load from CDNs (Font Awesome, Prism.js, etc.) to keep the UI lightweight.
       </p>
     </section>
 
     <section>
       <h2>Cookies & local storage</h2>
       <p>
-        Local storage holds conversations, drafts, API configuration, theme preference, and sidebar state. No cookies
-        are written by this code, although Netlify and Cloudflare (via caching) may set their own cookies for
-        performance. You can delete everything by clicking “Clear All Data” in the settings menu.
+        Local storage holds conversations, drafts, settings, model choice, theme preference, and sidebar state.
+        If you log in, an HttpOnly session cookie keeps you signed in; Cloudflare may also set cookies for performance
+        and security. You can delete local data by clicking “Clear All Data” in the settings menu.
       </p>
     </section>
 
     <section>
       <h2>Security</h2>
       <p>
-        All requests go over HTTPS, and the serverless proxy uses the official OpenAI-compatible SDK client with
-        kept-secret environment variables (one per provider, e.g. `MY_OPENAI_API`, `MY_GEMINI_API`). The app never
-        stores your custom API key on disk outside your browser’s storage, and no third-party analytics or ads run
-        inside the UI.
+        All requests go over HTTPS. The Worker calls llm-gateway with a server-side bot token stored only as a
+        Cloudflare Worker secret; the token is never sent to or readable by the browser. No third-party analytics
+        or ads run inside the UI.
       </p>
     </section>
 
@@ -138,7 +127,7 @@
       </p>
     </section>
 
-    <small>Policy version 1.0 · Built for Chat Assistant Box (chat.uft1.com).</small>
+    <small>Policy version 1.1 · Built for Chat Assistant Box (chat.uft1.com).</small>
   </main>
   <footer>
     <p>

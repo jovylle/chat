@@ -6,11 +6,18 @@
 //             single-page-application fallback configured in wrangler.jsonc.
 //
 // Bindings (see wrangler.jsonc): ASSETS (static), DB (D1), ATTACHMENTS (R2,
-// Phase 4). Secrets: the 5 provider keys + SESSION_SECRET.
+// Phase 4). Secrets: GATEWAY_TOKEN + SESSION_SECRET; var: GATEWAY_URL.
 
 import { handleChat, handleModels, corsHeaders } from './chat.js';
 import { handleAuth } from './auth.js';
+import { handleAttachments } from './attachments.js';
 import { handleConversations, persistChatTurn } from './conversations.js';
+import { handleFeedback } from './feedback.js';
+import { handleMemories } from './memory.js';
+import { handleProjects } from './projects.js';
+import { handleResearch } from './research.js';
+import { handleShares } from './share.js';
+import { handleImageGen } from './image-gen.js';
 import { getSessionUser } from './db.js';
 
 // Browser origins allowed to read /api/* responses. Same-origin app, staging
@@ -50,6 +57,12 @@ export default {
     // scoped to /api/*, the Worker isn't even invoked for those — this is a
     // belt-and-suspenders fallback.)
     if (!pathname.startsWith('/api/')) {
+      // Public share links: /s/<token> renders the static share.html shell
+      // (its script reads the token from the URL and fetches /api/shares/:id).
+      // Assets serve the shell at its clean URL `/share` (/share.html 307s there).
+      if (pathname === '/s' || pathname.startsWith('/s/')) {
+        return env.ASSETS.fetch(new Request(new URL('/share', url).toString(), request));
+      }
       return env.ASSETS.fetch(request);
     }
 
@@ -69,7 +82,11 @@ export default {
       const persist = user
         ? (data) => persistChatTurn(env, user.id, data)
         : null;
-      return withCors(request, await handleChat(request, env, ctx, persist));
+      return withCors(request, await handleChat(request, env, ctx, persist, user));
+    }
+
+    if (pathname === '/api/research') {
+      return withCors(request, await handleResearch(request, env, ctx));
     }
 
     if (pathname.startsWith('/api/auth/')) {
@@ -78,6 +95,30 @@ export default {
 
     if (pathname === '/api/conversations' || pathname.startsWith('/api/conversations/') || pathname === '/api/sync/import') {
       return withCors(request, await handleConversations(request, env, pathname));
+    }
+
+    if (pathname === '/api/attachments' || pathname.startsWith('/api/attachments/')) {
+      return withCors(request, await handleAttachments(request, env, pathname));
+    }
+
+    if (pathname === '/api/feedback' && request.method === 'POST') {
+      return withCors(request, await handleFeedback(request, env));
+    }
+
+    if (pathname === '/api/memories' || pathname.startsWith('/api/memories/')) {
+      return withCors(request, await handleMemories(request, env, pathname));
+    }
+
+    if (pathname === '/api/projects' || pathname.startsWith('/api/projects/')) {
+      return withCors(request, await handleProjects(request, env, pathname));
+    }
+
+    if (pathname === '/api/shares' || pathname.startsWith('/api/shares/')) {
+      return withCors(request, await handleShares(request, env, pathname));
+    }
+
+    if (pathname === '/api/images/generate') {
+      return withCors(request, await handleImageGen(request, env, pathname));
     }
 
     return withCors(request, notFound());

@@ -9,14 +9,17 @@
 
 - Static frontend (vanilla JS/HTML/CSS) served from `public/`
 - One **Cloudflare Worker** (`worker/`) that serves the static app *and* the `/api/*`
-  backend, proxying any OpenAI-compatible provider with **streaming** responses
+  backend, calling our **llm-gateway** with **streaming** responses
 - Optional **username/password accounts** with cross-device conversation sync (D1);
   **guest mode** (no login, all state in `localStorage`) is always preserved
 - PWA-ready (manifest + service worker) with a Google Play Android TWA (AAB in `releases/`)
 
-No frontend framework. No frontend build step. What's in `public/` is what ships. All app
-logic is inlined in `public/index.html` (~3,500 lines). Only the **Worker** is bundled
-(by wrangler/esbuild).
+No frontend framework. No frontend build step. What's in `public/` is what ships. The
+frontend is `public/index.html` (HTML shell only), `public/css/app.css`, and classic
+(non-module) scripts in `public/js/`, loaded with `defer` in a fixed order from
+`index.html`. Core files come first (`models-and-state`, `storage-and-sync`, `chat-stream`,
+`render-and-markdown`), then `feat-*.js` feature files, then `ui-events.js` (init). Only
+the **Worker** is bundled (by wrangler/esbuild).
 
 ---
 
@@ -24,12 +27,12 @@ logic is inlined in `public/index.html` (~3,500 lines). Only the **Worker** is b
 
 | Layer | Technology |
 |---|---|
-| Frontend | Vanilla JS, HTML5, CSS (no framework, all inline in `index.html`) |
+| Frontend | Vanilla JS, HTML5, CSS (no framework; `public/css/app.css` + classic scripts in `public/js/`) |
 | Markdown rendering | `marked.js` (lazy-loaded from CDN on first message) |
 | Syntax highlighting | `prism.js` (local, `public/prism.js` + `public/prism.css`) |
 | Icons | Font Awesome 6.5 (CDN, loaded non-blocking) |
 | Backend | Cloudflare Worker (ES modules, `worker/`), **zero runtime deps** |
-| AI providers | Plain `fetch` to each provider's OpenAI-compatible `/chat/completions` |
+| AI gateway | Plain `fetch` to llm-gateway's OpenAI-compatible `/v1/chat/completions`; chat text may be processed by Google Gemini, Groq, Cloudflare Workers AI and OpenRouter free models |
 | Database | Cloudflare **D1** (SQLite) — binding `DB`, **shared** DB `projectmate-issues`; chat's tables are `chat_*` (accounts, conversations, messages) |
 | Object storage | Cloudflare **R2** — binding `ATTACHMENTS` (image/file attachments, Phase 4) |
 | Hosting | Cloudflare Workers + **Static Assets** (one Worker serves app + API) |
@@ -43,7 +46,7 @@ logic is inlined in `public/index.html` (~3,500 lines). Only the **Worker** is b
 chat/
 ├── AGENTS.md                  # this file
 ├── README.md                  # user-facing overview
-├── CONTRIBUTING.md            # local dev + how to add a model/provider
+├── CONTRIBUTING.md            # local dev + how to add a model alias
 ├── CHANGELOG.md               # release history
 ├── .env.example               # documents required secrets (see also .dev.vars)
 ├── .dev.vars                  # LOCAL secrets for `wrangler dev` (gitignored)
@@ -52,16 +55,21 @@ chat/
 ├── twa-manifest.json          # Trusted Web Activity manifest for Android build
 ├── worker/                    # Cloudflare Worker (bundled by wrangler, zero deps)
 │   ├── index.js               # Entrypoint + /api/* router; ASSETS.fetch fallback
-│   ├── chat.js                # AI proxy: PROVIDERS + MODELS registry, fetch + tee()
+│   ├── chat.js                # llm-gateway proxy: MODELS aliases, fetch + tee()
 │   ├── auth.js                # /api/auth/* register/login/logout/me
 │   ├── conversations.js       # /api/conversations/* CRUD + /api/sync/import + persist
 │   ├── db.js                  # ids, PBKDF2 hashing, session tokens, cookies, lookup
 │   └── crypto.test.js         # vitest units for hashing / tokens
-├── migrations/                # D1 SQL migrations (0001_init.sql, 0002_conversations.sql)
+├── migrations/                # D1 SQL migrations 0001-0008 (init, conversations, feedback,
+│                              #   attachments, shares, memories, projects, image_gen, research)
+├── tests/                     # vitest units for frontend pure logic (worker tests live in worker/)
+├── docs/                      # ROADMAP.md (all 22 items done) and docs/design/*.md notes
 ├── public/                    # Static frontend (served by Static Assets, verbatim)
-│   ├── index.html             # Single-page app shell + all inline CSS/JS + MODELS registry
-│   ├── styles.css             # Additional styles (referenced by index.html)
-│   ├── script.js              # Minimal legacy stub (not the main app logic)
+│   ├── index.html             # Single-page app shell, script/style tags only (load order matters)
+│   ├── css/app.css            # All app styles (feature blocks are appended at the end)
+│   ├── js/                    # Classic scripts: core files + feat-*.js (see Frontend architecture)
+│   ├── share.html             # Public read-only share page, served at /s/<id>
+│   ├── styles.css             # Legacy styles
 │   ├── sw.js                  # Service worker (app-shell precache; never caches /api/*)
 │   ├── manifest.webmanifest   # PWA manifest
 │   ├── prism.js / prism.css   # Local syntax highlighting (long-cached)
@@ -88,44 +96,28 @@ via `not_found_handling: "single-page-application"`.
 
 ---
 
-## Providers & models
+## Gateway & model aliases
 
-Every supported provider exposes an **OpenAI-compatible** `/chat/completions` endpoint
-with SSE streaming, so the backend calls each with plain `fetch` and **passes the
-upstream OpenAI-format SSE through unchanged**. No SDK, no provider special-casing;
-Anthropic/Claude is **not** used.
+The Worker never calls an LLM provider directly. It sends chat text to our
+**llm-gateway**, an OpenAI-compatible endpoint that may use Google Gemini, Groq,
+Cloudflare Workers AI and OpenRouter free models. The browser only ever sees the model
+aliases below, never provider model names or the gateway token.
 
-`PROVIDERS` map (in `worker/chat.js`):
-
-| Provider | Base URL | Key secret |
-|---|---|---|
-| `openai` | `https://api.openai.com/v1` | `MY_OPENAI_API` |
-| `gemini` | `https://generativelanguage.googleapis.com/v1beta/openai` | `MY_GEMINI_API` |
-| `deepseek` | `https://api.deepseek.com` | `MY_DEEPSEEK_API` |
-| `qwen` | `https://dashscope-us.aliyuncs.com/compatible-mode/v1` | `MY_QWEN_API` |
-| `glm` | `https://api.z.ai/api/paas/v4` | `MY_GLM_API` |
-| `opencode-go` | `https://opencode.ai/inference/go/openai/v1` (**Responses API**, not chat/completions) | `MY_OPENCODE_GO_API` |
-
-`MODELS` registry — defined **twice** and kept in sync:
-- Frontend: array `MODELS` in `public/index.html` (`{ slug, label, provider }`) drives the dropdowns.
-- Backend: `MODELS` map in `worker/chat.js` (`slug → { provider, vision, label }`) drives proxy routing.
-- `GET /api/models` serves the backend list as the live source of truth; the
-  frontend rebuilds its dropdown from it async after textarea focus (the inline
-  list is only the first-paint fallback).
-
-Default lineup: `muse-spark-1.3-contributor` (default, via OpenCode Go $10/mo) plus
-`glm-5.3-flash` (also Go, chat-completions wire), `gpt-4o-mini`, `gemini-2.5-flash`,
-`deepseek-v4-flash`, `qwen-flash`, `glm-4.6`. Default model is `muse-spark-1.3-contributor`.
-
-Wire API is **per-model**, not per-provider: a model entry's `api` field wins, else the
-provider default, else chat completions. Muse Spark is currently the only `responses`
-model; everything else speaks `/chat/completions`. The Worker translates Responses
-`response.output_text.delta` SSE into chat-completion SSE so the client parser stays
-provider-agnostic.
-
-> ⚠️ Verify slugs against each provider's live model list before shipping — provider
-> model names drift. Adding/updating a model = one line in each registry (see
-> `CONTRIBUTING.md`).
+- Endpoint: `POST {GATEWAY_URL}/v1/chat/completions`
+- Header: `Authorization: Bearer {GATEWAY_TOKEN}`
+- Body: `{ model, messages, stream, max_tokens }`
+- `MODELS` map in `worker/chat.js` accepts only `fast` (default, cheapest) and `smart`.
+  Any other `model` (including old provider model names) is rejected with 400 before
+  any upstream call.
+- `GET /api/models` returns `{ models: [{ slug, label }], defaultModel: "fast" }`; the
+  frontend rebuilds its dropdown from it async after textarea focus (the inline list in
+  `public/index.html` is only the first-paint fallback).
+- Success replies carry `x-gateway-provider`, `x-gateway-model`, `x-gateway-step`. The
+  Worker passes `x-gateway-provider` through as `X-Gateway-Provider` and the UI shows a
+  small "via …" label.
+- Upstream SSE (`data: {choices[0].delta.content}` … `data: [DONE]`) is passed through
+  unchanged. A JSON success response is passed through for `stream: false` (or converted
+  to SSE if a stream was requested).
 
 ---
 
@@ -133,18 +125,14 @@ provider-agnostic.
 
 **Secrets** (local: `.dev.vars`; prod: `wrangler secret put <NAME>`):
 
-| Secret | Description |
-|---|---|
-| `MY_OPENAI_API` | OpenAI API key (`sk-...`) |
-| `MY_GEMINI_API` | Google Gemini (Generative Language) API key |
-| `MY_DEEPSEEK_API` | DeepSeek API key |
-| `MY_QWEN_API` | Qwen / Alibaba DashScope API key |
-| `MY_GLM_API` | GLM / Z.ai API key |
-| `MY_OPENCODE_GO_API` | OpenCode Go API key (Console → subscribe Go $10/mo → API key; serves Muse Spark) |
-| `SESSION_SECRET` | HMAC pepper for password hashing / sessions (Phase 2+) |
+| Name | Kind | Description |
+|---|---|---|
+| `GATEWAY_TOKEN` | Secret | llm-gateway server bot token. Server-only: never in the repo, tests, logs or browser. |
+| `GATEWAY_URL` | Var | llm-gateway base URL (`vars` in `wrangler.jsonc` or dashboard; placeholder must be replaced before deploy). |
+| `SESSION_SECRET` | Secret | HMAC pepper for password hashing / sessions (Phase 2+) |
 
-A model whose key secret is **unset** is disabled in the dropdown rather than erroring
-(the frontend probes `GET /api/models` for availability on load).
+If `GATEWAY_URL` or `GATEWAY_TOKEN` is missing the Worker returns a friendly 500 without
+calling upstream. There are no provider API keys in the Worker or browser.
 
 **Bindings** (in `wrangler.jsonc`): `ASSETS` (static), `DB` (D1), `ATTACHMENTS` (R2, Phase 4).
 
@@ -193,19 +181,18 @@ and its own `migrations_table` without touching chat's rows.
 
 - Non-`/api/*` → `env.ASSETS.fetch(request)`.
 - `OPTIONS /api/*` → CORS preflight.
-- `GET /api/models` → availability probe.
-- `POST /api/chat` → streaming proxy.
+- `GET /api/models` → model alias list.
+- `POST /api/chat` → llm-gateway streaming proxy.
 - (Phase 2+) `/api/auth/*`, `/api/conversations/*`, `/api/attachments/*`.
 
-### `worker/chat.js` — AI proxy
+### `worker/chat.js` — llm-gateway proxy
 
-**`GET /api/models`** — live model list + which providers have a server-side key configured:
+**`GET /api/models`** — alias list:
 
 ```json
 {
-  "providers": { "openai": true, "gemini": false, "opencode-go": true },
-  "models": [{ "slug": "muse-spark-1.3-contributor", "label": "Muse Spark 1.3", "provider": "opencode-go" }],
-  "defaultModel": "muse-spark-1.3-contributor"
+  "models": [{ "slug": "fast", "label": "Fast" }, { "slug": "smart", "label": "Smart" }],
+  "defaultModel": "fast"
 }
 ```
 
@@ -215,46 +202,77 @@ and its own `migrations_table` without touching chat's rows.
 {
   "message": "string (required)",
   "history": [{ "role": "user|assistant", "content": "string" }],
-  "model": "gpt-4o-mini | gemini-2.5-flash | deepseek-v4-flash | qwen-flash | glm-4.6 | muse-spark-1.3-contributor",
-  "provider": "openai | gemini | deepseek | qwen | glm  (only used with customApiKey)",
-  "customApiKey": "optional — user key; call goes direct from the browser instead",
-  "systemPrompt": "optional override for system instructions"
+  "model": "fast | smart (default fast; anything else is rejected 400)",
+  "systemPrompt": "optional override for system instructions",
+  "conversationId": "optional for persisted conversations"
 }
 ```
 
-**Streaming response (SSE)** — `Content-Type: text/event-stream`. For chat-completions
-providers the Worker passes the raw upstream OpenAI-format SSE through unchanged;
-for Responses-API providers (Muse Spark) it translates `response.output_text.delta`
-events into the same OpenAI chat-chunk shape first, so the frontend's single
-`parseOpenAIStreamEvent` handles both (`data: {chat.completion.chunk}` … `data: [DONE]`). The frontend's single `parseOpenAIStreamEvent` reads
-`choices[0].delta.content`. Pre-stream failures (bad key/model/validation) return a JSON
-error body with a 4xx/5xx status.
+The Worker calls `POST {GATEWAY_URL}/v1/chat/completions` with
+`Authorization: Bearer {GATEWAY_TOKEN}` and body
+`{ model, messages, stream: true, max_tokens: 4096 }` (messages = system prompt, history,
+user message). It never falls back to calling providers directly. Client aborts (Stop)
+forward to the gateway `fetch` via `AbortController`.
 
-**`tee()` for persistence:** the upstream body is split with `ReadableStream.tee()` —
+**Streaming response (SSE)** — `Content-Type: text/event-stream`, with
+`X-Gateway-Provider` passed through when the gateway sends `x-gateway-provider`. The raw
+OpenAI-format SSE (`choices[0].delta.content` … `data: [DONE]`) is passed through
+unchanged; `stream: false` returns the gateway's JSON response. Pre-stream failures
+(validation, missing config, gateway errors, network errors) return JSON `{ error }` with
+a 4xx/5xx status. Gateway statuses map to short friendly messages: 401 misconfigured
+token, 403 bot disabled / alias not allowed, 413 input too long, 429 daily/per-minute
+limit (with `Retry-After` forwarded and included in the message), 503 every model busy or
+gateway off (with `Retry-After`), network failure 502. Raw gateway error bodies and the
+token are never exposed to the browser or logged.
+
+**`tee()` for persistence:** the upstream SSE body is split with `ReadableStream.tee()` —
 one branch streams to the client, the other is accumulated (via `ctx.waitUntil`) so a
 `persist` hook can save the assistant message to D1 for logged-in users. In Phase 1 the
 hook is `null` and the second branch is cancelled. **Never let the accumulate branch
 block or delay the client stream.**
 
-**Routing:** custom-key requests trust the client-selected provider (browser calls the
-provider directly, never the Worker); proxy requests resolve `provider` from `MODELS`.
-`max_tokens: 4096`, `temperature: 0.7`. Client aborts (Stop) forward to the upstream
-`fetch` via `AbortController`.
-
-**Guards & CORS:** generous input guard (message + history) over ~50K chars is rejected;
-no per-request rate limiter — **spend caps live in each provider's dashboard**. CORS is an
-origin allowlist (`ALLOWED_ORIGINS` in `worker/index.js`: chat.uft1.com, the workers.dev
-staging host, localhost dev) — the entrypoint reflects an allowlisted `Origin` via
-`withCors()` and otherwise omits ACAO so browsers block cross-origin reads. Non-browser
-callers (curl, servers) send no `Origin` and are unaffected. Browser apps on a new origin
-must be added to the set.
+**Guards & CORS:** generous input guard (message + history) over ~50K chars is rejected
+with 413. The gateway enforces input caps, `max_tokens`, and a daily cap per bot token.
+**The Worker has no per-IP rate limiter** — the public Worker can be called by anyone
+within the gateway's per-token caps; add Worker-side rate limiting if abuse appears.
+CORS is an origin allowlist (`ALLOWED_ORIGINS` in `worker/index.js`: chat.uft1.com, the
+workers.dev staging host, localhost dev) — the entrypoint reflects an allowlisted `Origin`
+via `withCors()` and otherwise omits ACAO so browsers block cross-origin reads.
+Non-browser callers (curl, servers) send no `Origin` and are unaffected. Browser apps on
+a new origin must be added to the set.
 
 ---
 
 ## Frontend architecture
 
-All meaningful frontend logic lives inside `public/index.html` (inline `<script>` and
-`<style>`). `public/script.js` is a legacy stub.
+Frontend logic lives in `public/js/*.js` (classic scripts sharing globals; inline `onclick`
+handlers in generated HTML call global functions, keep them global) and styles in
+`public/css/app.css`. Features, one file each, hooked into the core with tiny calls:
+
+| File | Feature |
+|---|---|
+| `feat-shortcuts` | keyboard shortcuts + help sheet |
+| `feat-search` | conversation search (replaces `renderConversationList`) |
+| `feat-folders` | conversation folders (local only) |
+| `feat-code-blocks` | code block header: language, copy, download; hook for artifacts/run |
+| `feat-artifacts` | side panel preview for html/svg/markdown in a sandboxed iframe |
+| `feat-code-exec` | Run button for JS and Python (Pyodide) in a sandbox, 10 s kill |
+| `feat-math-diagrams` | KaTeX and Mermaid, lazy-loaded from jsdelivr (pinned + SRI) |
+| `feat-edit-resend` | edit a sent message and resend |
+| `feat-versions` | response versions on regenerate (extra versions are local only) |
+| `feat-feedback`, `feat-continue` | thumbs up/down (`/api/feedback`), Continue after Stop/length |
+| `feat-auto-titles` | LLM titles via `purpose: 'title'` |
+| `feat-dictation`, `feat-voice-mode` | speech input; hands-free voice loop |
+| `feat-attachments` | image/file attachments (R2 + vision) |
+| `feat-memory` | saved memory (`/api/memories`) |
+| `feat-projects` | Projects with instructions + knowledge files |
+| `feat-share` | read-only share links (`/api/shares`, `/s/<id>`) |
+| `feat-web-search` | web search toggle, sources row (`X-Web-Sources` header) |
+| `feat-image-gen` | `/image` via Workers AI (`/api/images/generate`) |
+| `feat-deep-research` | `/research` (`/api/research`, SSE progress + cited report) |
+
+Design notes for the bigger ones are in `docs/design/`. The first line of the matching
+`worker/*.js` file documents its API.
 
 ### Key frontend behaviors
 
@@ -262,15 +280,16 @@ All meaningful frontend logic lives inside `public/index.html` (inline `<script>
   `.focus()`ed on load with **zero blocking network/auth work**. `GET /api/models` and
   (Phase 2+) `GET /api/auth/me` are fired **async, after** focus. Never gate first paint
   or input interactivity on a request.
-- **MODELS registry** drives all three model dropdowns (`#model-select`,
-  `#header-model-selector`, `#custom-model-select`) — no hardcoded `<option>`s.
+- **MODELS registry** drives the model dropdowns (`#model-select`,
+  `#header-model-selector`) with plain `Fast` / `Smart` labels — no hardcoded `<option>`s
+  and no provider names. Only `fast` and `smart` are accepted from `GET /api/models`.
 - **Streaming render:** `streamAssistantResponse()` reads the SSE stream, appends deltas
   into the loading bubble (throttled `marked.parse`), then finalizes markdown + Prism
-  highlight + footer/quick-replies on completion. **Both** the proxy path and the
-  custom-key path use the single `parseOpenAIStreamEvent` consumer (the old `{delta}`
-  re-emit protocol and `parseProxyStreamEvent` were removed in the CF migration).
-- **Custom API key** toggle: browser calls the provider directly with the user's key
-  (stays in `localStorage`, never sent to the Worker).
+  highlight + footer/quick-replies on completion. `parseOpenAIStreamEvent` is the single
+  consumer. When the response carries `X-Gateway-Provider`, the message footer shows a
+  small `via <provider>` label.
+- There is no browser-side provider configuration or API-key handling; the browser only
+  talks to this Worker's `/api/*` endpoints.
 - **Stop:** reuses the shared `AbortController`; partial streamed text is kept.
 - **Conversations / drafts / theme** stored in `localStorage` (guest). Logged-in users
   (Phase 3) sync via `/api/conversations/*`; local stays the offline cache.
@@ -286,7 +305,8 @@ Deploy the Worker (static assets upload automatically):
 ```bash
 npm run deploy            # wrangler deploy
 # first time only (shared DB already exists — do NOT create a new one):
-wrangler secret put MY_OPENAI_API       # repeat for each secret above
+# 1. set GATEWAY_URL in wrangler.jsonc (replaces the placeholder)
+wrangler secret put GATEWAY_TOKEN       # plus SESSION_SECRET if not set yet
 npm run db:migrate:remote               # apply chat's migrations into the shared prod D1
 ```
 
@@ -319,8 +339,23 @@ The PWA is packaged as an Android **TWA** (AAB) using PWA Builder or Bubblewrap.
 
 - No frontend TypeScript, no frontend build step — edits to `public/` go live as-is.
 - Only the **Worker** is bundled (wrangler/esbuild). Keep it dependency-free.
-- Main app logic is **inside `index.html`**, not `script.js`.
-- Keep the frontend and backend `MODELS` registries in sync.
+- **Adding a frontend feature:** new `public/js/feat-<name>.js`, CSS appended to the end of
+  `public/css/app.css`, a `<script defer>` line in `index.html`, the file in the `sw.js`
+  precache list, and a bump of `CACHE_NAME` in `sw.js`. Script load order matters
+  (for example `feat-versions`, `feat-math-diagrams` and `feat-artifacts` must load
+  before `ui-events.js`/`feat-code-blocks.js` as they are today).
+- **Merging parallel branches:** when two branches both append to the end of `app.css`,
+  git conflicts and can drop a shared closing `}`. After every merge check
+  `count('{') == count('}')` in `app.css`, `node --check` every `public/js/*.js` and
+  `sw.js`, exactly one `const CACHE_NAME`, then run `npm test`.
+- **Release order:** apply remote D1 migrations first (`npx wrangler d1 migrations apply
+  projectmate-issues --remote`), then `npm run deploy`. The deploy copy is this repo, not
+  `~/deploy/chat`.
+- **Gateway limits:** the llm-gateway bot allows 20000 input characters per request, so
+  anything that injects text (web search, projects, deep research extracts) must stay under it.
+- **Search quality:** without a `BRAVE_API_KEY` secret, web search and deep research fall
+  back to DuckDuckGo HTML (unreliable from Workers) and Wikipedia (poor relevance).
+- Keep the frontend and backend `MODELS` alias registries in sync (`fast`, `smart`); never send provider model names to the gateway.
 - **D1:** shared multi-project DB — prefix **every** table and index with `chat_`; use
   `migrations_table: d1_migrations_chat`; prepared statements only; INTEGER for bool/time;
   add indexes; `ON DELETE CASCADE`; binary → R2 never D1 (1 MB row limit); apply migrations
@@ -336,11 +371,9 @@ The PWA is packaged as an Android **TWA** (AAB) using PWA Builder or Bubblewrap.
 
 ## Roadmap (phased)
 
-1. ✅ **Phase 1** — Migrate Netlify → Cloudflare (byte-for-byte same app).
-2. **Phase 2** — Username/password accounts (D1 + PBKDF2 + session cookies).
-3. **Phase 3** — Server-side conversation sync (guest→account import).
-4. **Phase 4** — Image/file attachments for vision (R2).
-5. **Phase 5** — ChatGPT-quality polish (LLM titles, search, share links).
+All phases are done: Cloudflare migration, accounts, server sync, attachments, and the
+ChatGPT/Claude/Gemini parity roadmap in `docs/ROADMAP.md` (22 items, all ticked). New work
+goes into new roadmap items; keep the one-file-per-feature pattern.
 
 ## Areas to improve
 

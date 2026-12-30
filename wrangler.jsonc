@@ -5,13 +5,20 @@
   "main": "worker/index.js",
   "compatibility_date": "2025-04-01",
 
+  // llm-gateway base URL (plain var). Replace the placeholder with the deployed
+  // gateway URL before deploying. The server bot token is a secret, never a var:
+  //   wrangler secret put GATEWAY_TOKEN
+  "vars": {
+    "GATEWAY_URL": "https://llm-gateway.jovyllebermudez.workers.dev"
+  },
+
   // Static Assets: serve public/ verbatim. The Worker runs *first* only for
   // /api/*, so static hits never spin up the Worker. SPA fallback serves
   // index.html for unknown non-asset paths (replaces the Netlify /* → / rewrite).
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*", "/s", "/s/*"],
     "not_found_handling": "single-page-application"
   },
 
@@ -44,11 +51,19 @@
       "migrations_dir": "migrations",
       "migrations_table": "d1_migrations_chat"
     }
-  ]
+  ],
 
-  // R2 bucket (Phase 4: image/file attachments for vision). Uncomment after
-  // `wrangler r2 bucket create chat-attachments`:
-  // "r2_buckets": [
-  //   { "binding": "ATTACHMENTS", "bucket_name": "chat-attachments" }
-  // ]
+  // R2 bucket (item 2.1: image attachments). Bucket name comes from the
+  // earlier placeholder comment. Create it before deploy:
+  //   wrangler r2 bucket create chat-attachments
+  // Without the binding (or before the bucket exists remotely) the attachment
+  // API returns 501 and the app keeps working.
+  "r2_buckets": [
+    { "binding": "ATTACHMENTS", "bucket_name": "chat-attachments" }
+  ],
+
+  // Workers AI binding (item 3.3: image generation with flux-1-schnell).
+  // Local `wrangler dev` calls it remotely when logged in; without the binding
+  // POST /api/images/generate returns 501 and the app keeps working.
+  "ai": { "binding": "AI" }
 }
